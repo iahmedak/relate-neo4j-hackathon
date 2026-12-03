@@ -1,0 +1,195 @@
+# Memory Dial
+
+A coding agent's memory as a graph you can switch: turn one memory off, ask again, and see the answer and its source path change.
+
+Memory Dial is a local, single-file [Relate by Neo4j](https://relatedb.ai) graph of an agent's working history. Every decision, fact and error note has an on/off switch. The agent reads through an MCP server that only returns memories that are switched on, so the dial is not a visualization: it is the context boundary.
+
+![Memory Dial UI](docs/screenshot.png)
+
+## Use case
+
+Coding agents accumulate context across sessions: why pagination changed, which error was fixed, which middleware is legacy. That context is usually all-or-nothing. Either the agent remembers everything, including stale decisions, or you clear the session and lose the good parts too.
+
+Memory Dial makes memory **selective and inspectable**:
+
+- **Switch a memory off** and the next answer stops using it. The graph node stays, dimmed.
+- **Reset all memories** switches everything off and writes an event. Nothing is deleted; Undo restores the previous set.
+- **Every answer shows its paths**: `memory -> checkpoint -> session -> agent`, so you can see which part of the history produced it.
+- **Superseded memories stay in the graph.** The newer decision is linked with `SUPERSEDES`, and turning both on surfaces the conflict instead of hiding it.
+- **The MCP server enforces the same active set.** A switched-off memory cannot reach the agent through tools.
+
+The relationships that matter are *provenance* (which checkpoint and session produced a memory), *scope* (which agent may use it), *supersession* (which decision replaced which), and *effect* (which commit a memory informed).
+
+## How it uses Relate
+
+- **Mode: single file.** The persistent store is [`data/memory-dial.rl`](data/memory-dial.rl), about 60 KB.
+- **Why this mode:** judges can clone the repo and open the exact graph without a server or import step; the demo is one file to inspect, copy or reset; Relate's embedded transactions make "switch off, write an event, keep the node" atomic. The Python package opens the file per request, so the UI and the MCP server can share it without holding a writer lock.
+- **What the graph models:**
+
+```
+(Session)-[:HAS]->(Checkpoint)-[:FROM]<- (Memory)-[:SCOPED_TO]->(Agent)
+(Memory)-[:INFORMED]->(Commit)-[:IN]->(Session)
+(Commit)-[:CHANGED]->(File)
+(Session)-[:USED_SKILL]->(Skill)
+(Memory)-[:SUPERSEDES]->(Memory)
+(Event)-[:AFFECTED {active_after}]->(Memory)
+```
+
+`Memory.active` is the switch. `Memory.created_at` plus `Event.seq` make the time-travel query possible. `Agent.parent_id` defines scope: a subagent sees its own memories plus its parent's, and the main agent does not see the subagent's.
+
+The graph is built from a deterministic fixture, not live user data: 3 coding sessions, 9 checkpoints, 9 memories (8 active, 1 superseded), 7 real commits in a git bundle, 6 files, 3 skills and 2 agents. The commit history is real: the importer clones the bundle and resolves every SHA, so "why this commit?" is a real join, not a mock.
+
+## Setup and run
+
+Prerequisites: Python 3.12 (the `relate-db` wheels target it), [uv](https://docs.astral.sh/uv/) or a standard `venv`, and `git` on `PATH` for the fixture bundle. No Node build, no database server, no API key.
+
+```bash
+# 1. environment
+uv venv --python 3.12
+uv pip install -r requirements.txt
+
+# 2. rebuild the committed store from the fixture (optional; it is already in data/)
+#    Windows:
+.venv\Scripts\python.exe scripts\build_store.py
+#    macOS / Linux:
+.venv/bin/python scripts/build_store.py
+
+# 3. run the UI
+#    Windows:
+.venv\Scripts\python.exe -m memdial.app --open
+#    macOS / Linux:
+.venv/bin/python -m memdial.app --open
+```
+
+Open <http://127.0.0.1:8765>. The UI serves itself; there is no separate frontend build.
+
+Without `uv`, a normal virtual environment works:
+
+```bash
+python3.12 -m venv .venv
+# Windows: .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+### Verify
+
+```bash
+.venv\Scripts\python.exe -m pytest -q          # 14 tests
+.venv\Scripts\python.exe scripts\verify.py     # 18 demo-invariant checks
+```
+
+`verify.py` works on a temporary copy: it resets, proves nothing was deleted, undoes the reset, and runs all five Cypher files.
+
+### Connect an MCP host
+
+The server speaks stdio and opens the store read-only for every tool call.
+
+```json
+{
+  "mcpServers": {
+    "memory-dial": {
+      "command": "C:\\absolute\\path\\to\\memory-dial\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "memdial.mcp_server"],
+      "cwd": "C:\\absolute\\path\\to\\memory-dial"
+    }
+  }
+}
+```
+
+On macOS/Linux use `.venv/bin/python`. Tools:
+
+| Tool | What it returns |
+| --- | --- |
+| `list_active_memories(agent)` | Active memories in scope, each with its source path |
+| `answer_from_memory(question, agent)` | A deterministic answer built only from active memories, with paths |
+| `memory_status()` | Counts of active, inactive and scoped memories |
+| `why_commit(sha)` | Memories recorded as informing a commit |
+| `memory_at_time(at)` | Which memories were active at an ISO-8601 instant |
+
+Try `answer_from_memory` before and after switching a memory off in the UI. The MCP result changes because the filter is the same `Memory.active` property.
+
+### Ask without the UI
+
+```bash
+.venv\Scripts\python.exe -c "from memdial import db, ask; c=db.connect(read_only=True); print(ask.answer(c, 'Why did the nightly import fail?')['answer']); c.close()"
+```
+
+## Where the data lives
+
+- **Store:** [`data/memory-dial.rl`](data/memory-dial.rl) — committed, single file, inspectable with the Relate CLI or Python package.
+- **Fixture source:** [`fixture/sessions.jsonl`](fixture/sessions.jsonl), [`fixture/sample_repo.bundle`](fixture/sample_repo.bundle) and the generator [`fixture/make_fixture.py`](fixture/make_fixture.py).
+- **Working clone:** `fixture/.work/sample-repo` is generated on import and ignored by git.
+- **Rebuild:** `scripts/build_store.py` deletes and recreates only the store, from the committed fixture.
+
+Inspect it directly:
+
+```bash
+relate --database data/memory-dial.rl -c "MATCH (m:Memory) RETURN m.id, m.active, m.kind ORDER BY m.id"
+```
+
+## The five queries
+
+Each file in [`queries/`](queries/) is a documented, runnable Cypher query. They are used by the app, the MCP server and the tests.
+
+| File | Question | Params |
+| --- | --- | --- |
+| `01_active_for_agent.cypher` | Which active memories may this agent use, and where did they come from? | `agent_id` |
+| `02_why_commit.cypher` | Which memories informed this commit? | `sha` |
+| `03_reset_recover.cypher` | What did the last reset affect, and do those memories still exist? | none |
+| `04_skill_dependency.cypher` | Which sessions used a skill, and what memories did they produce? | `skill` |
+| `05_time_travel.cypher` | Which memories were active at a given instant? | `at` |
+
+## Demo in 90 seconds
+
+1. **Start at 8 active / 1 off.** The graph shows three sessions, nine checkpoints, nine memories and the superseded node still present.
+2. **Ask "How should the export endpoint paginate large results?"** Two active memories answer, each with `m-ck-2-1 -> ck-2 -> ses-export -> main`.
+3. **Switch off the cursor decision.** The answer falls back to the 500-row cap; the path changes. Switch it back on.
+4. **Switch on the superseded offset decision.** The answer now flags the conflict: `m-ck-2-1 supersedes m-ck-1-1`, both paths visible.
+5. **Reset all memories.** 0 active, "Nothing is deleted", Undo banner. Ask again: no memory path. Undo restores the set.
+6. **Open Compare.** Fresh / one memory / full set side by side, with the answer difference and paths.
+7. **Call `list_active_memories` over MCP.** It returns exactly what is switched on, nothing else.
+
+The full narration and fallback plan are in [`docs/demo-script.md`](docs/demo-script.md). The submission copy is in [`docs/devpost.md`](docs/devpost.md).
+
+## Project layout
+
+```
+memdial/
+  db.py             paths and per-request connections
+  import_fixture.py fixture sessions, checkpoints, commits, files, skills, agents
+  extract.py        visible rules: Decision:, Fact:, Error:, Supersedes:
+  ops.py            toggle, reset, restore, events, graph, time travel
+  ask.py            deterministic answer composer, paths, conflict detection
+  mcp_server.py     active-only MCP tools
+  app.py            stdlib HTTP server and JSON API
+ui/                 vanilla HTML/CSS/JS, seeded force layout
+queries/            five documented Cypher queries
+fixture/            deterministic fixture + real git bundle
+scripts/            build_store, import, extract, verify
+tests/              14 pytest tests
+data/               committed .rl store
+docs/               screenshot, demo script, Devpost copy
+research/           sources and the gallery difference statement
+```
+
+## Design decisions
+
+- **No model call in the answer path.** The demo answer is deterministic: keyword overlap over active memories, thresholded, capped at four, ordered by score then creation time. That makes the switch effect reproducible and keeps the project offline. The graph and MCP boundary are the point, not an LLM wrapper.
+- **Reset is an event, not a delete.** `reset_all` sets `active = false` on every memory and creates `Event {kind: "reset"}` with `AFFECTED` edges carrying `active_after`. `03_reset_recover.cypher` counts the affected memories to prove they still exist. Undo writes a `restore` event and flips the previous set back on.
+- **Supersession is a relationship.** The fixture's `Supersedes:` note creates `(new)-[:SUPERSEDES]->(old)` and switches the old memory off at import. Turning the old one back on is allowed, and the answer engine reports the conflict.
+- **Scope is an agent hierarchy.** `main` has no parent; `reviewer` is a subagent. The MCP query allows `owner.id IN [agent, parent]`, so the reviewer sees its own memory plus main's, and main cannot see the reviewer's.
+- **One file, one writer at a time.** Every HTTP request and every MCP tool call opens and closes its own connection. The UI serializes writes with a process lock. Nothing holds a long-lived writer, which keeps the `.rl` file portable.
+
+## Limits
+
+- The fixture is synthetic session text around a real git history. It is not a live agent integration.
+- The answer engine is lexical, not semantic; it is deliberately small so the graph behavior is observable.
+- The UI is a local demo server (`127.0.0.1`), not a multi-user deployment.
+- `relate-db==1.5.0` is pinned; the Relate CLI on `PATH` may be a different version, but the app only uses the Python package.
+
+## Credits
+
+Built for the [Relate by Neo4j Hackathon](https://relate.devpost.com/) (theme: *Context, connected*). Relate is open source at [relatedb/relate](https://github.com/relatedb/relate); docs at [relatedb.ai](https://relatedb.ai). Fixture commits are generated locally and bundled in this repo. UI type is the system sans stack; no external assets are loaded.
+
+MIT licensed. See [LICENSE](LICENSE).

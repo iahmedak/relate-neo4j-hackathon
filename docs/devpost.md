@@ -1,0 +1,98 @@
+# Devpost submission copy
+
+## Project name
+
+Memory Dial
+
+## Tagline
+
+A coding agent's memory as a graph you can switch.
+
+## Inspiration
+
+Coding agents accumulate context the way a desk accumulates paper: decisions, error notes, facts, and the reasons behind commits. Most agent memory is all-or-nothing. Either the agent carries every stale decision into the next session, or you clear the session and lose the context that was still good.
+
+We wanted memory to behave like a mixing desk, not a hard drive. Every memory should have a switch. Turning one off should be visible, reversible, and should change what the agent can actually use.
+
+## What it does
+
+Memory Dial is a local graph of a coding agent's working history. It models sessions, checkpoints, memories, commits, files, skills and agents in one Relate file.
+
+- **Every memory has an on/off switch.** The node stays in the graph either way; switched-off memories are dimmed, not deleted.
+- **Answers show their paths.** Ask a question in the UI and the answer lists the active memories it used as `memory -> checkpoint -> session -> agent`.
+- **Superseded decisions stay visible.** The newer decision is linked with `SUPERSEDES`. Turn both on and the answer reports the conflict instead of hiding it.
+- **Reset is non-destructive.** Reset all switches every memory off and writes an `Event` node. Nothing is deleted. The Undo banner restores the previous active set, and the reset-recover query counts the memories that still exist.
+- **Compare three context sets.** Fresh (nothing on), one memory on, and the full set run side by side with their answers and paths. The store is not modified.
+- **The MCP server enforces the same boundary.** `list_active_memories` and `answer_from_memory` return only active memories in the agent's scope. A memory switched off in the UI cannot reach the agent through tools.
+- **Agent scope is a graph relationship.** A reviewer subagent sees its own memory plus the main agent's; the main agent cannot see the reviewer's.
+
+The fixture is small and inspectable: 3 sessions, 9 checkpoints, 9 memories (8 active, 1 superseded), 7 real commits in a git bundle, 6 files, 3 skills and 2 agents.
+
+## How we built it
+
+Relate runs embedded through the `relate-db` Python package, in **single-file** mode. The persistent store is `data/memory-dial.rl`, about 60 KB, committed to the repo.
+
+The UI is a stdlib Python HTTP server plus vanilla HTML/CSS/JS. There is no Node build and no external assets. The graph layout is a seeded force simulation, so the same store always draws the same picture. Every request opens and closes its own Relate connection, which keeps the file portable and avoids a long-held writer lock.
+
+The five Cypher queries are checked-in files:
+
+1. active memories in an agent's scope
+2. why a commit exists
+3. reset and recover (proof that nothing was deleted)
+4. skill dependency
+5. time travel over the event sequence
+
+The MCP server uses `mcp==2.3.0` and exposes five read-only tools over stdio. The answer engine is deterministic: keyword overlap over active memories, thresholded and capped, ordered by score then creation time. No model call, no API key, so the effect of a switch is reproducible.
+
+The fixture generator builds a real git history and a JSONL session log, then the importer resolves every commit SHA against the bundle. "Why this commit?" is a real join, not a mock.
+
+## Challenges
+
+- **Relate is young and fast-moving.** The CLI on PATH was 1.3.0 while the Python package was 1.5.0, and MCP 2.x renamed `FastMCP` to `MCPServer`. We pinned both and wrote against the Python API so the project does not depend on a globally installed CLI.
+- **Cypher differences.** `ORDER BY` on a variable not in the `RETURN` failed in query 4, and comments at the top of a `.cypher` file are fine in the CLI but not when the file is passed straight to the Python parser. We kept the query files clean and documented the parameters.
+- **Non-destructive reset is easy to claim and easy to get wrong.** The implementation writes an `Event` with `AFFECTED` edges carrying `active_after`, and the verifier checks both "0 active" and "9 memories still exist" after a reset.
+- **Making the switch observable.** A toggle that only changes a color is a dashboard. We made the answer, the used count, the paths, the graph dimming and the MCP listing all read the same `active` property.
+
+## Accomplishments
+
+- A working end-to-end loop: fixture → Relate store → UI switch → answer change → MCP result change.
+- A reset that provably deletes nothing, with an undo path and a query that proves it.
+- A three-way answer comparison that makes the marginal value of one memory visible.
+- 14 tests and an 18-check verifier that run against a temporary copy of the store.
+- A committed `.rl` file a judge can open without running an import.
+
+## What we learned
+
+- The interesting part of agent memory is not storage; it is **boundaries**. Which memories is the agent allowed to use right now, and who decided that?
+- Supersession belongs in the graph as a relationship, not in a boolean. Keeping the old node lets you show the conflict, travel back in time, and explain why a commit happened.
+- MCP is a strong product surface because it forces the question: is the switch real, or only in the UI? Ours reads the same property.
+
+## What's next
+
+- Import a real coding-agent transcript instead of the fixture.
+- Add semantic retrieval alongside the lexical scorer, while keeping paths and the active-set filter.
+- Scope memories by repository and branch, not only by agent.
+- Add a "why is this off?" view that walks the supersession and event history for one memory.
+
+## Built with
+
+Python 3.12, Relate by Neo4j (`relate-db==1.5.0`, single-file mode), MCP (`mcp==2.3.0`), Cypher, vanilla HTML/CSS/JS, pytest, git.
+
+## Try it
+
+```bash
+git clone https://github.com/iahmedak/relate-neo4j-hackathon.git
+cd relate-neo4j-hackathon
+uv venv --python 3.12
+uv pip install -r requirements.txt
+python scripts/build_store.py
+python -m memdial.app --open
+```
+
+Then connect the MCP server:
+
+```bash
+python scripts/mcp_smoke.py --question "Why did the nightly import fail?"
+```
+
+Repo: <https://github.com/iahmedak/relate-neo4j-hackathon>

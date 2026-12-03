@@ -1,0 +1,20 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# generated fixture working copies
+fixture/.work/
+fixture/.build/
+
+# scratch stores from experiments
+tmp_*.rl
+*.rl-wal
+*.rl-shm
+
+# editor / OS noise
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Memory Dial</title>
+  <meta name="description" content="A coding agent's memory as a graph you can switch on and off.">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div>
+        <h1>Memory Dial</h1>
+        <p class="tagline">A coding agent's memory, switched</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="status" class="status-chip" aria-live="polite">Loading…</span>
+      <button id="themeBtn" class="btn ghost" type="button" aria-label="Toggle dark mode">Dark</button>
+      <button id="compareBtn" class="btn" type="button">Compare</button>
+      <button id="resetBtn" class="btn danger" type="button">Reset all memories</button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" role="status" hidden>
+    <div>
+      <strong>Reset all memories.</strong>
+      <span id="bannerText">Nothing is deleted.</span>
+    </div>
+    <button id="undoBtn" class="btn small" type="button">Undo</button>
+  </div>
+
+  <main class="layout">
+    <section class="panel sessions" aria-labelledby="sessionsTitle">
+      <div class="panel-head">
+        <h2 id="sessionsTitle">Sessions</h2>
+        <span class="hint">checkpoints</span>
+      </div>
+      <div id="sessionList" class="session-list">
+        <div class="skeleton-line"></div>
+        <div class="skeleton-line short"></div>
+        <div class="skeleton-line"></div>
+      </div>
+      <details class="events" id="eventsBox">
+        <summary>Event log <span id="eventCount" class="hint"></span></summary>
+        <ul id="eventList" class="event-list"></ul>
+      </details>
+    </section>
+
+    <section class="panel graph-panel" aria-labelledby="graphTitle">
+      <div class="panel-head">
+        <h2 id="graphTitle">Graph</h2>
+        <span class="hint" id="graphHint">click a node to trace it</span>
+      </div>
+      <div class="graph-wrap">
+        <svg id="graph" viewBox="0 0 900 620" role="img" aria-label="Memory graph: sessions, checkpoints, memories, commits, files, skills and agents"></svg>
+        <div id="graphEmpty" class="graph-empty">Loading graph…</div>
+      </div>
+      <div class="legend" id="legend"></div>
+    </section>
+
+    <section class="panel memories" aria-labelledby="memoriesTitle">
+      <div class="panel-head">
+        <h2 id="memoriesTitle">Memories</h2>
+        <span class="hint" id="memoryCount"></span>
+      </div>
+      <div class="filters">
+        <label>Agent
+          <select id="agentFilter">
+            <option value="">All agents</option>
+          </select>
+        </label>
+        <label>Skill
+          <select id="skillFilter">
+            <option value="">All skills</option>
+          </select>
+        </label>
+      </div>
+      <div id="memoryList" class="memory-list" aria-live="polite">
+        <div class="skeleton-row"></div>
+        <div class="skeleton-row"></div>
+        <div class="skeleton-row"></div>
+        <div class="skeleton-row"></div>
+      </div>
+    </section>
+
+    <section class="panel ask-panel" aria-labelledby="askTitle">
+      <form id="askForm" class="ask-form">
+        <label id="askTitle" for="question">Ask</label>
+        <div class="ask-row">
+          <input id="question" name="question" autocomplete="off" spellcheck="false"
+                 placeholder="Ask about a decision, fact or error…">
+          <button class="btn primary" type="submit">Ask</button>
+        </div>
+        <div id="suggestions" class="suggestions"></div>
+      </form>
+      <div id="answer" class="answer" aria-live="polite">
+        <p class="answer-placeholder">The answer appears here, with the active memory paths it used.</p>
+      </div>
+    </section>
+  </main>
+
+  <div id="compareModal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="compareTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="compareTitle">Compare answers</h2>
+          <p class="hint">Three temporary active sets. The store is not changed.</p>
+        </div>
+        <button id="closeCompare" class="icon-btn" type="button" aria-label="Close compare">×</button>
+      </div>
+      <div class="compare-controls">
+        <label class="grow">Question
+          <input id="compareQuestion" autocomplete="off">
+        </label>
+        <label>One memory on
+          <select id="compareMemory"></select>
+        </label>
+        <button id="runCompare" class="btn primary" type="button">Compare</button>
+      </div>
+      <div class="compare-grid">
+        <article class="compare-col" id="colFresh">
+          <header><span class="col-kicker">Fresh</span><h3>0 active</h3></header>
+          <p class="answer-placeholder">Loading…</p>
+        </article>
+        <article class="compare-col" id="colOne">
+          <header><span class="col-kicker">One memory</span><h3>1 active</h3></header>
+          <p class="answer-placeholder">Loading…</p>
+        </article>
+        <article class="compare-col" id="colFull">
+          <header><span class="col-kicker">Full set</span><h3>all active</h3></header>
+          <p class="answer-placeholder">Loading…</p>
+        </article>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
