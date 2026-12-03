@@ -100,3 +100,15 @@ python scripts/mcp_smoke.py --question "Why did the nightly import fail?"
 ```
 
 Repo: <https://github.com/iahmedak/relate-neo4j-hackathon>
+
+## Submission checklist
+
+- [x] Public GitHub repo: <https://github.com/iahmedak/relate-neo4j-hackathon>
+- [x] Topic `relate` added (plus `relate-neo4j-hackathon`)
+- [x] Persistent store committed: `data/memory-dial.rl`
+- [x] Working code: 15 tests, 18-check verifier, MCP stdio smoke test
+- [x] Demo video committed: `docs/demo.mp4` (95 seconds)
+- [x] README states the Relate mode (single file) and why
+- [ ] Log in at <https://relate.devpost.com/>, create the project, paste this copy, and submit before **Dec 11, 2026, 6:00 PM PST** (Dec 12, 7:30 AM GMT+5:30).
+
+If Devpost will not accept the GitHub blob URL for the video, upload `docs/demo.mp4` to YouTube and use that URL in the video field.
