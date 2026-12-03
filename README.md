@@ -6,6 +6,8 @@ Memory Dial is a local, single-file [Relate by Neo4j](https://relatedb.ai) graph
 
 ![Memory Dial UI](docs/screenshot.png)
 
+[Watch the 95-second demo](docs/demo.mp4) · [Demo script](docs/demo-script.md)
+
 ## Use case
 
 Coding agents accumulate context across sessions: why pagination changed, which error was fixed, which middleware is legacy. That context is usually all-or-nothing. Either the agent remembers everything, including stale decisions, or you clear the session and lose the good parts too.
@@ -75,7 +77,7 @@ pip install -r requirements.txt
 ### Verify
 
 ```bash
-.venv\Scripts\python.exe -m pytest -q          # 14 tests
+.venv\Scripts\python.exe -m pytest -q          # 15 tests
 .venv\Scripts\python.exe scripts\verify.py     # 18 demo-invariant checks
 ```
 
@@ -140,15 +142,17 @@ Each file in [`queries/`](queries/) is a documented, runnable Cypher query. They
 | `04_skill_dependency.cypher` | Which sessions used a skill, and what memories did they produce? | `skill` |
 | `05_time_travel.cypher` | Which memories were active at a given instant? | `at` |
 
-## Demo in 90 seconds
+## Demo (95 seconds)
+
+The recorded walkthrough is [`docs/demo.mp4`](docs/demo.mp4). The short version:
 
 1. **Start at 8 active / 1 off.** The graph shows three sessions, nine checkpoints, nine memories and the superseded node still present.
 2. **Ask "How should the export endpoint paginate large results?"** Two active memories answer, each with `m-ck-2-1 -> ck-2 -> ses-export -> main`.
 3. **Switch off the cursor decision.** The answer falls back to the 500-row cap; the path changes. Switch it back on.
-4. **Switch on the superseded offset decision.** The answer now flags the conflict: `m-ck-2-1 supersedes m-ck-1-1`, both paths visible.
+4. **Switch on the superseded offset decision.** The answer now flags the conflict: `m-ck-2-1 supersedes m-ck-1-1`, both paths visible. Switch it back off.
 5. **Reset all memories.** 0 active, "Nothing is deleted", Undo banner. Ask again: no memory path. Undo restores the set.
 6. **Open Compare.** Fresh / one memory / full set side by side, with the answer difference and paths.
-7. **Call `list_active_memories` over MCP.** It returns exactly what is switched on, nothing else.
+7. **Switch off the import error note, then call MCP.** `list_active_memories` drops to 6 for `main` and the nightly-import answer only has the retry decision. Inactive memories never reach the agent.
 
 The full narration and fallback plan are in [`docs/demo-script.md`](docs/demo-script.md). The submission copy is in [`docs/devpost.md`](docs/devpost.md).
 
@@ -166,10 +170,10 @@ memdial/
 ui/                 vanilla HTML/CSS/JS, seeded force layout
 queries/            five documented Cypher queries
 fixture/            deterministic fixture + real git bundle
-scripts/            build_store, import, extract, verify
-tests/              14 pytest tests
+scripts/            build_store, import, extract, verify, demo recorder
+tests/              15 pytest tests
 data/               committed .rl store
-docs/               screenshot, demo script, Devpost copy
+docs/               screenshot, demo video, demo script, Devpost copy
 research/           sources and the gallery difference statement
 ```
 

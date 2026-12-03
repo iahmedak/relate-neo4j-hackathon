@@ -131,6 +131,17 @@ def test_compare_uses_three_sets(conn):
     assert result["full"]["used_count"] >= result["one"]["used_count"]
 
 
+def test_compare_defaults_to_the_best_matching_memory(conn):
+    result = ask.compare(
+        conn,
+        "How should the export endpoint paginate large results?",
+        "main",
+    )
+    assert result["one_memory_id"] == "m-ck-2-1"
+    assert result["one"]["used_count"] == 1
+    assert result["full"]["conflict"] is True
+
+
 def test_answer_paths_are_real(conn):
     result = ask.answer(conn, "Why did the nightly import fail?")
     assert result["used"]

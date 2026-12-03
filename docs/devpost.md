@@ -8,6 +8,10 @@ Memory Dial
 
 A coding agent's memory as a graph you can switch.
 
+## Demo video
+
+[Memory Dial — 95-second demo](https://github.com/iahmedak/relate-neo4j-hackathon/blob/main/docs/demo.mp4) (also committed at `docs/demo.mp4`).
+
 ## Inspiration
 
 Coding agents accumulate context the way a desk accumulates paper: decisions, error notes, facts, and the reasons behind commits. Most agent memory is all-or-nothing. Either the agent carries every stale decision into the next session, or you clear the session and lose the context that was still good.
@@ -22,7 +26,7 @@ Memory Dial is a local graph of a coding agent's working history. It models sess
 - **Answers show their paths.** Ask a question in the UI and the answer lists the active memories it used as `memory -> checkpoint -> session -> agent`.
 - **Superseded decisions stay visible.** The newer decision is linked with `SUPERSEDES`. Turn both on and the answer reports the conflict instead of hiding it.
 - **Reset is non-destructive.** Reset all switches every memory off and writes an `Event` node. Nothing is deleted. The Undo banner restores the previous active set, and the reset-recover query counts the memories that still exist.
-- **Compare three context sets.** Fresh (nothing on), one memory on, and the full set run side by side with their answers and paths. The store is not modified.
+- **Compare three context sets.** Fresh (nothing on), the best-matching memory on, and the full set run side by side with their answers and paths. The store is not modified.
 - **The MCP server enforces the same boundary.** `list_active_memories` and `answer_from_memory` return only active memories in the agent's scope. A memory switched off in the UI cannot reach the agent through tools.
 - **Agent scope is a graph relationship.** A reviewer subagent sees its own memory plus the main agent's; the main agent cannot see the reviewer's.
 
@@ -58,7 +62,7 @@ The fixture generator builds a real git history and a JSONL session log, then th
 - A working end-to-end loop: fixture → Relate store → UI switch → answer change → MCP result change.
 - A reset that provably deletes nothing, with an undo path and a query that proves it.
 - A three-way answer comparison that makes the marginal value of one memory visible.
-- 14 tests and an 18-check verifier that run against a temporary copy of the store.
+- 15 tests and an 18-check verifier that run against a temporary copy of the store.
 - A committed `.rl` file a judge can open without running an import.
 
 ## What we learned

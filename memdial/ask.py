@@ -174,9 +174,19 @@ def compare(conn, question: str, agent_id: str = "main", one_id: str | None = No
     all_ids = [memory["id"] for memory in scoped]
 
     if one_id is None:
-        # Default to the newest decision that has a source path.
-        decisions = [m for m in scoped if m["kind"] == "decision"]
-        one_id = decisions[-1]["id"] if decisions else (all_ids[0] if all_ids else "")
+        # Default to the active memory that best matches the question, so the
+        # middle column is meaningful for whatever was just asked. Fall back to
+        # the newest decision when nothing matches.
+        active_scoped = [m for m in scoped if m["active"]]
+        ranked = sorted(
+            active_scoped,
+            key=lambda m: (-score(question, m["text"]), m["created_at"], m["id"]),
+        )
+        if ranked and score(question, ranked[0]["text"]) >= 2:
+            one_id = ranked[0]["id"]
+        else:
+            decisions = [m for m in scoped if m["kind"] == "decision"]
+            one_id = decisions[-1]["id"] if decisions else (all_ids[0] if all_ids else "")
     if one_id not in all_ids:
         raise KeyError(f"memory {one_id} is not in scope for agent {agent_id}")
 

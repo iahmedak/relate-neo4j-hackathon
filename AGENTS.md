@@ -11,11 +11,18 @@ Use the project venv; the system Python is 3.14 and does not have the wheels.
 .venv\Scripts\python.exe scripts\build_store.py   # rebuild data/memory-dial.rl
 .venv\Scripts\python.exe -m memdial.app --open    # UI on 127.0.0.1:8765
 .venv\Scripts\python.exe scripts\mcp_smoke.py     # MCP stdio client
-.venv\Scripts\python.exe -m pytest -q             # 14 tests
+.venv\Scripts\python.exe -m pytest -q             # 15 tests
 .venv\Scripts\python.exe scripts\verify.py        # 18 invariant checks
 ```
 
 POSIX equivalents use `.venv/bin/python`.
+
+The recorded demo is `docs/demo.mp4`. To re-record it (optional, needs Playwright
+for Python, ffmpeg and a Windows SAPI voice):
+
+```powershell
+python scripts\record_demo.py
+```
 
 ## Architecture
 
