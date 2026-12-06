@@ -22,13 +22,20 @@ STOPWORDS = set(
     """.split()
 )
 
+MIN_SCORE = 2       # a memory must share at least two stems with the question
+SCORE_MARGIN = 1    # keep memories within one point of the best match
+MAX_USED = 4        # the answer never shows more than four memories
+
 
 def _stem(word: str) -> str:
     for suffix in ("ing", "ion", "ed", "es", "s"):
         if word.endswith(suffix) and len(word) > len(suffix) + 2:
             word = word[: -len(suffix)]
             break
-    return word[:5]
+    # Short words stay whole: truncating every word to five characters made
+    # "import" and "important" the same token. Longer words still collapse so
+    # "pagination" and "paginate" match.
+    return word[:5] if len(word) > 6 else word
 
 
 def tokens(text: str) -> set[str]:
@@ -67,10 +74,7 @@ def _path(memory: dict) -> list[dict]:
 
 
 def _path_text(memory: dict) -> str:
-    return (
-        f"{memory['id']} -> {memory['checkpoint']['id']} "
-        f"-> {memory['session']['id']} -> {memory['agent']['id']}"
-    )
+    return " -> ".join(memory["provenance_ids"])
 
 
 def _used(memory: dict) -> dict:
@@ -137,22 +141,23 @@ def answer(
     ]
 
     scored = [(score(question, memory["text"]), memory) for memory in active_scoped]
-    scored = [(points, memory) for points, memory in scored if points >= 2]
+    scored = [(points, memory) for points, memory in scored if points >= MIN_SCORE]
     scored.sort(key=lambda item: (-item[0], item[1]["created_at"], item[1]["id"]))
 
     if scored:
         best = scored[0][0]
-        threshold = max(2, best - 1)
-        chosen = [memory for points, memory in scored if points >= threshold][:4]
+        threshold = max(MIN_SCORE, best - SCORE_MARGIN)
+        chosen = [memory for points, memory in scored if points >= threshold][:MAX_USED]
     else:
         chosen = []
 
-    used_ids = {memory["id"] for memory in chosen}
-    conflicts = []
-    for memory in chosen:
-        for old_id in memory["supersedes"]:
-            if old_id in used_ids:
-                conflicts.append((memory["id"], old_id))
+    # A conflict exists whenever both sides of a SUPERSEDES edge are active,
+    # even if only one of them matched the question. The pairs come from a
+    # graph traversal (ops.active_conflicts), not from a Python set check.
+    active_set = {memory["id"] for memory in active_scoped}
+    conflicts = [
+        (row["new_id"], row["old_id"]) for row in ops.active_conflicts(conn, active_set)
+    ]
 
     used = [_used(memory) for memory in chosen]
     return {

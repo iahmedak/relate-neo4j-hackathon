@@ -15,5 +15,6 @@ ORDER BY e.seq DESC
 WITH m, collect(a.active_after) AS flags
 RETURN m.id                          AS memory_id,
        m.text                        AS text,
+       m.active                      AS active_now,
        coalesce(flags[0], true)      AS active_at
 ORDER BY m.id

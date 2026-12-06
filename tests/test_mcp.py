@@ -72,4 +72,37 @@ def test_mcp_returns_only_active_memories(store):
                 )
                 assert "m-ck-2-1" not in {m["id"] for m in answer["used"]}
 
+                # The audit tools honor the same active-only boundary.
+                why = payload(
+                    await session.call_tool("why_commit", {"sha": "28d0f2c4"})
+                )
+                assert why["memories"] == []  # only the switched-off m-ck-1-1 informed it
+
+                at = payload(
+                    await session.call_tool(
+                        "memory_at_time", {"at": "2099-01-01T00:00:00Z"}
+                    )
+                )
+                at_ids = {m["memory_id"] for m in at["memories"]}
+                assert "m-ck-1-1" not in at_ids
+                assert "m-ck-2-1" not in at_ids  # switched off at the start
+
+                # Bad input is a clean tool error, not a crashed server.
+                bad_agent = payload(
+                    await session.call_tool(
+                        "answer_from_memory", {"question": "x", "agent": "ghost"}
+                    )
+                )
+                assert bad_agent["error"].startswith("unknown agent")
+
+                bad_time = payload(
+                    await session.call_tool("memory_at_time", {"at": "not-a-date"})
+                )
+                assert "invalid ISO-8601" in bad_time["error"]
+
+                unknown_sha = payload(
+                    await session.call_tool("why_commit", {"sha": "deadbeef"})
+                )
+                assert unknown_sha["memories"] == []
+
     asyncio.run(run())

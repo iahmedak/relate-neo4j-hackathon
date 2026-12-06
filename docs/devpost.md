@@ -63,7 +63,7 @@ The fixture generator builds a real git history and a JSONL session log, then th
 - A working end-to-end loop: fixture → Relate store → UI switch → answer change → MCP result change.
 - A reset that provably deletes nothing, with an undo path and a query that proves it.
 - A three-way answer comparison that makes the marginal value of one memory visible.
-- 15 tests and an 18-check verifier that run against a temporary copy of the store.
+- 26 tests and an 18-check verifier that run against a temporary copy of the store.
 - A committed `.rl` file a judge can open without running an import.
 
 ## What we learned
@@ -89,15 +89,25 @@ Python 3.12, Relate by Neo4j (`relate-db==1.5.0`, single-file mode), MCP (`mcp==
 git clone https://github.com/iahmedak/relate-neo4j-hackathon.git
 cd relate-neo4j-hackathon
 uv venv --python 3.12
-uv pip install -r requirements.txt
-python scripts/build_store.py
-python -m memdial.app --open
+uv pip install -r requirements-dev.txt   # runtime deps + pytest
+
+# Windows:
+.venv\Scripts\python.exe scripts\build_store.py   # optional: data/ is committed
+.venv\Scripts\python.exe -m memdial.app --open
+# macOS / Linux: use .venv/bin/python for both lines
+```
+
+Verify the claims:
+
+```bash
+.venv\Scripts\python.exe -m pytest -q        # 26 tests
+.venv\Scripts\python.exe scripts\verify.py   # 18 checks
 ```
 
 Then connect the MCP server:
 
 ```bash
-python scripts/mcp_smoke.py --question "Why did the nightly import fail?"
+.venv\Scripts\python.exe scripts\mcp_smoke.py --question "Why did the nightly import fail?"
 ```
 
 Repo: <https://github.com/iahmedak/relate-neo4j-hackathon>
@@ -107,7 +117,7 @@ Repo: <https://github.com/iahmedak/relate-neo4j-hackathon>
 - [x] Public GitHub repo: <https://github.com/iahmedak/relate-neo4j-hackathon>
 - [x] Topic `relate` added (plus `relate-neo4j-hackathon`)
 - [x] Persistent store committed: `data/memory-dial.rl`
-- [x] Working code: 15 tests, 18-check verifier, MCP stdio smoke test
+- [x] Working code: 26 tests, 18-check verifier, MCP stdio smoke test
 - [x] Demo video committed: `docs/demo.mp4` (1 minute 43 seconds)
 - [x] README states the Relate mode (single file) and why
 - [ ] Log in at <https://relate.devpost.com/>, create the project, paste this copy, and submit before **Dec 11, 2026, 6:00 PM PST** (Dec 12, 7:30 AM GMT+5:30).

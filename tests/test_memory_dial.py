@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from memdial import ask, ops
 from memdial import db as paths
 
@@ -184,3 +186,41 @@ def test_query_files_all_run(conn):
     assert run("03_reset_recover.cypher") == []
     ops.reset_all(conn)
     assert run("03_reset_recover.cypher")[0]["memories_still_exist"] == 9
+
+
+def test_unknown_ids_raise_clean_errors(conn):
+    with pytest.raises(KeyError):
+        ops.toggle(conn, "m-nope", False)
+    with pytest.raises(KeyError):
+        ops.scope_ids(conn, "ghost")
+    with pytest.raises(KeyError):
+        ask.answer(conn, "anything", "ghost")
+
+
+def test_why_commit_handles_empty_and_unknown(conn):
+    assert ops.why_commit(conn, "")["memories"] == []
+    assert ops.why_commit(conn, "deadbeef")["memories"] == []
+    assert ops.why_commit(conn, "793c1f8f8c")["commit"]
+
+
+def test_time_travel_validates_and_normalizes(conn):
+    with pytest.raises(ValueError):
+        ops.time_travel(conn, "not-a-date")
+    with pytest.raises(ValueError):
+        ops.time_travel(conn, "")
+    utc = ops.time_travel(conn, "2026-11-25T00:00:00Z")
+    offset = ops.time_travel(conn, "2026-11-25T05:30:00+05:30")
+    assert [r["memory_id"] for r in utc] == [r["memory_id"] for r in offset]
+    assert [r["active_at"] for r in utc] == [r["active_at"] for r in offset]
+
+
+def test_extract_rules_are_visible():
+    from memdial import extract
+
+    assert extract.PREFIXES["Decision:"] == ("decision", "decision-marker")
+    assert extract.PREFIXES["Fact:"] == ("fact", "fact-marker")
+    assert extract.PREFIXES["Error:"] == ("error_note", "error-marker")
+    match = extract.SUPERSEDES.match("Supersedes: m-ck-1-1")
+    assert match and match.group("target") == "m-ck-1-1"
+    assert extract.SUPERSEDES.match("Supersedes: ") is None
+    assert "Supersedes" in extract.rules_text()

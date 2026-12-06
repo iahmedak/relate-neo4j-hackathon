@@ -183,7 +183,7 @@ def build(conn) -> dict:
                     )
         conn.commit()
     except Exception:
-        conn.execute("ROLLBACK")
+        conn.rollback()
         raise
     finally:
         conn.autocommit = True

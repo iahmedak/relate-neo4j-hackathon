@@ -14,11 +14,12 @@ from memdial import extract, import_fixture  # noqa: E402
 
 
 def main() -> int:
-    paths.DATA_DIR.mkdir(parents=True, exist_ok=True)
-    if paths.STORE.exists():
-        paths.STORE.unlink()
+    store = paths.store_path()
+    store.parent.mkdir(parents=True, exist_ok=True)
+    if store.exists():
+        store.unlink()
 
-    conn = paths.connect()
+    conn = paths.connect(store)
     try:
         imported = import_fixture.build(conn)
         extracted = extract.extract(conn)
@@ -40,7 +41,7 @@ def main() -> int:
 
     print("imported:", imported)
     print("extracted:", extracted)
-    print("store:", paths.STORE.relative_to(ROOT), f"({paths.STORE.stat().st_size} bytes)")
+    print("store:", store, f"({store.stat().st_size} bytes)")
     for key, value in counts.items():
         print(f"  {key:14} {value}")
     print()

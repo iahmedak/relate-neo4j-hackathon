@@ -67,7 +67,6 @@ const state = {
   selectedCheckpoint: null,
   selectedNode: null,
   askToken: 0,
-  compare: null,
   resetPrevious: null,
   undoTimer: null,
 };
@@ -152,6 +151,12 @@ function bindEvents() {
   els.compareMemory.addEventListener('change', runCompare);
 
   document.addEventListener('keydown', (event) => {
+    if (event.key === 'Tab') {
+      const modal = !els.fullGraphModal.hidden
+        ? els.fullGraphModal
+        : (!els.compareModal.hidden ? els.compareModal : null);
+      if (modal) trapFocus(event, modal);
+    }
     if (event.key === 'Escape') {
       if (!els.fullGraphModal.hidden) closeFullGraph();
       else if (!els.compareModal.hidden) closeCompare();
@@ -239,6 +244,7 @@ function renderStatus() {
 
 function renderSessions() {
   const scrollTop = els.sessionList.scrollTop;
+  const focusKey = focusedKey(els.sessionList);
   els.sessionList.replaceChildren();
   els.sessionCount.textContent = `${state.sessions.length} total`;
 
@@ -260,6 +266,7 @@ function renderSessions() {
       tick.type = 'button';
       tick.className = 'tick';
       tick.dataset.checkpoint = checkpoint.id;
+      tick.dataset.focusKey = `checkpoint:${checkpoint.id}`;
       tick.setAttribute('aria-pressed', String(state.selectedCheckpoint === checkpoint.id));
       tick.title = `${checkpoint.id} · ${checkpoint.summary}`;
       tick.append(el('span', null, checkpoint.summary));
@@ -270,10 +277,12 @@ function renderSessions() {
     els.sessionList.append(card);
   }
   els.sessionList.scrollTop = scrollTop;
+  restoreFocus(els.sessionList, focusKey);
 }
 
 function renderMemories() {
   const scrollTop = els.memoryList.scrollTop;
+  const focusKey = focusedKey(els.memoryList);
   els.memoryList.replaceChildren();
   const visible = visibleMemories();
   const active = visible.filter((memory) => memory.active).length;
@@ -300,11 +309,13 @@ function renderMemories() {
     els.memoryList.append(section);
   }
   els.memoryList.scrollTop = scrollTop;
+  restoreFocus(els.memoryList, focusKey);
 }
 
 function memoryRow(memory) {
   const row = el('div', 'memory');
   row.dataset.id = memory.id;
+  row.dataset.focusKey = `memory:${memory.id}`;
   row.tabIndex = 0;
   row.classList.toggle('off', !memory.active);
   row.classList.toggle('focused', state.selectedMemory === memory.id);
@@ -312,9 +323,9 @@ function memoryRow(memory) {
   const toggle = document.createElement('button');
   toggle.type = 'button';
   toggle.className = 'switch';
+  toggle.dataset.focusKey = `switch:${memory.id}`;
   toggle.setAttribute('role', 'switch');
   toggle.setAttribute('aria-checked', String(memory.active));
-  toggle.setAttribute('aria-pressed', String(memory.active));
   toggle.setAttribute('aria-label', `${memory.active ? 'Switch off' : 'Switch on'} memory ${memory.id}`);
   toggle.append(el('span', 'knob'));
   toggle.addEventListener('click', (event) => {
@@ -619,6 +630,49 @@ function focusMemory() {
   return visibleMemories()[0] || state.memories[0] || null;
 }
 
+/* ---------- focus and modal helpers ---------- */
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
+function focusedKey(container) {
+  const active = document.activeElement;
+  if (!active || !container.contains(active)) return null;
+  return active.dataset.focusKey || null;
+}
+
+function restoreFocus(container, key) {
+  if (!key) return;
+  const next = container.querySelector(`[data-focus-key="${cssEscape(key)}"]`);
+  if (next) next.focus({ preventScroll: true });
+}
+
+function trapFocus(event, container) {
+  const items = $$(FOCUSABLE, container).filter(
+    (node) => node.getClientRects().length > 0 && !node.hidden
+  );
+  if (!items.length) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+function setBackgroundInert(inert) {
+  for (const node of [
+    $('.topbar'),
+    $('.workspace'),
+    els.banner,
+  ]) {
+    if (node) node.inert = inert;
+  }
+}
+
 /* ---------- selected-path map ---------- */
 
 function renderMiniGraph() {
@@ -780,6 +834,7 @@ function miniNode(node, at, options) {
 
 function openFullGraph() {
   els.fullGraphModal.hidden = false;
+  setBackgroundInert(true);
   const active = state.memories.filter((memory) => memory.active).length;
   els.fullGraphHint.textContent = `${state.memories.length} memories · ${active} active · ${state.sessions.length} sessions`;
   renderFullGraph();
@@ -788,6 +843,7 @@ function openFullGraph() {
 
 function closeFullGraph() {
   els.fullGraphModal.hidden = true;
+  setBackgroundInert(false);
   els.fullGraphBtn.focus();
 }
 
@@ -1036,7 +1092,9 @@ async function undoReset() {
 
 function openCompare() {
   els.fullGraphModal.hidden = true;
+  setBackgroundInert(true);
   els.compareQuestion.value = state.question;
+  els.compareMemory.value = '';
   populateCompareMemories();
   els.compareModal.hidden = false;
   runCompare();
@@ -1045,11 +1103,12 @@ function openCompare() {
 
 function closeCompare() {
   els.compareModal.hidden = true;
+  setBackgroundInert(false);
   els.compareBtn.focus();
 }
 
 function populateCompareMemories() {
-  const previous = els.compareMemory.value || 'm-ck-2-1';
+  const previous = els.compareMemory.value;
   els.compareMemory.replaceChildren();
   const memories = memoriesForAgent();
   for (const memory of memories) {
@@ -1059,8 +1118,12 @@ function populateCompareMemories() {
     els.compareMemory.append(option);
   }
   const ids = new Set(memories.map((memory) => memory.id));
+  const answerId = state.answer?.used?.[0]?.id;
   const fallback = memories.find((memory) => memory.kind === 'decision')?.id || memories[0]?.id || '';
-  els.compareMemory.value = ids.has(previous) ? previous : fallback;
+  const preferred = ids.has(previous)
+    ? previous
+    : (answerId && ids.has(answerId) ? answerId : fallback);
+  els.compareMemory.value = preferred;
 }
 
 async function runCompare() {
@@ -1079,7 +1142,6 @@ async function runCompare() {
       method: 'POST',
       body: JSON.stringify({ question, agent: state.agent, memory_id: memoryId }),
     });
-    state.compare = data;
     renderCompareColumn(els.colFresh, 'Fresh', data.fresh, data);
     renderCompareColumn(els.colOne, 'One memory', data.one, data);
     renderCompareColumn(els.colFull, 'Full set', data.full, data);
@@ -1142,8 +1204,12 @@ function visibleMemories() {
 
 function agentScope(agentId) {
   const ids = new Set([agentId]);
-  const agent = state.agents.find((item) => item.id === agentId);
-  if (agent?.parent_id) ids.add(agent.parent_id);
+  const byId = new Map(state.agents.map((agent) => [agent.id, agent]));
+  let current = byId.get(agentId)?.parent_id;
+  while (current && !ids.has(current)) {
+    ids.add(current);
+    current = byId.get(current)?.parent_id;
+  }
   return ids;
 }
 

@@ -8,6 +8,13 @@ Memory Dial is a local, single-file [Relate by Neo4j](https://relatedb.ai) graph
 
 [Full graph](docs/full-graph.png) · [Watch the 1:43 demo](docs/demo.mp4) · [Demo script](docs/demo-script.md)
 
+## For judges (60 seconds)
+
+- **Watch:** [the demo](docs/demo.mp4) — full graph 0:00 · answer paths 0:12 · switch 0:27 · conflict 0:38 · reset/undo 0:53 · compare 1:08 · MCP 1:18.
+- **Run:** [setup](#setup-and-run) needs Python 3.12 and no database server, API key or Node build.
+- **Test the claim:** ask the first question, switch off **Use cursor pagination**, and watch the answer, path and graph change. Then run `scripts/mcp_smoke.py`; the same store returns one fewer active memory.
+- **Verify:** `pytest -q` (26 tests) and `scripts/verify.py` (18 checks) both run against a temporary copy of the committed store.
+
 ## Use case
 
 Coding agents accumulate context across sessions: why pagination changed, which error was fixed, which middleware is legacy. That context is usually all-or-nothing. Either the agent remembers everything, including stale decisions, or you clear the session and lose the good parts too.
@@ -65,6 +72,8 @@ uv pip install -r requirements.txt
 
 Open <http://127.0.0.1:8765>. The UI serves itself; there is no separate frontend build.
 
+For the tests and verifier, install the dev requirements as well: `uv pip install -r requirements-dev.txt` (pytest).
+
 Without `uv`, a normal virtual environment works:
 
 ```bash
@@ -72,12 +81,14 @@ python3.12 -m venv .venv
 # Windows: .venv\Scripts\activate
 # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
+# for tests:
+pip install -r requirements-dev.txt
 ```
 
 ### Verify
 
 ```bash
-.venv\Scripts\python.exe -m pytest -q          # 15 tests
+.venv\Scripts\python.exe -m pytest -q          # 26 tests
 .venv\Scripts\python.exe scripts\verify.py     # 18 demo-invariant checks
 ```
 
@@ -106,8 +117,8 @@ On macOS/Linux use `.venv/bin/python`. Tools:
 | `list_active_memories(agent)` | Active memories in scope, each with its source path |
 | `answer_from_memory(question, agent)` | A deterministic answer built only from active memories, with paths |
 | `memory_status()` | Counts of active, inactive and scoped memories |
-| `why_commit(sha)` | Memories recorded as informing a commit |
-| `memory_at_time(at)` | Which memories were active at an ISO-8601 instant |
+| `why_commit(sha)` | Active memories recorded as informing a commit |
+| `memory_at_time(at)` | Which currently active memories were active at an ISO-8601 instant |
 
 Try `answer_from_memory` before and after switching a memory off in the UI. The MCP result changes because the filter is the same `Memory.active` property.
 
@@ -129,6 +140,8 @@ Inspect it directly:
 ```bash
 relate --database data/memory-dial.rl -c "MATCH (m:Memory) RETURN m.id, m.active, m.kind ORDER BY m.id"
 ```
+
+The CLI is optional and may be a different version from the pinned Python package; the app itself only uses `relate-db`.
 
 ## The five queries
 
@@ -172,7 +185,7 @@ ui/                 vanilla HTML/CSS/JS, answer-path hero, selected-path map, fu
 queries/            five documented Cypher queries
 fixture/            deterministic fixture + real git bundle
 scripts/            build_store, import, extract, verify, demo recorder
-tests/              15 pytest tests
+tests/              26 pytest tests
 data/               committed .rl store
 docs/               screenshot, demo video, demo script, Devpost copy
 research/           sources and the gallery difference statement

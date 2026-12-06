@@ -208,6 +208,7 @@ h1 { font-size: 15px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  border-radius: var(--radius);
 }
 
 .status-chip::before {
@@ -220,6 +221,7 @@ h1 { font-size: 15px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.
 
 .status-chip.has-active { color: var(--ink); }
 .status-chip.has-active::before { background: var(--on); box-shadow: 0 0 0 3px color-mix(in srgb, var(--on) 13%, transparent); }
+.status-chip.has-active:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--on) 18%, transparent); }
 
 /* ---------- buttons ---------- */
 
@@ -231,25 +233,29 @@ h1 { font-size: 15px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.
   height: 30px;
   padding: 0 11px;
   border: 1px solid var(--line-strong);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: transparent;
   color: var(--ink);
   font-size: 11.5px;
   font-weight: 550;
   letter-spacing: 0.005em;
   white-space: nowrap;
-  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
 
-.btn:hover { border-color: var(--muted); background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.btn:hover { border-color: var(--muted); background: color-mix(in srgb, var(--ink) 4%, transparent); box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+.btn:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; background: color-mix(in srgb, var(--on) 6%, transparent); }
 .btn.primary { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-.btn.primary:hover { background: color-mix(in srgb, var(--ink) 88%, var(--on)); border-color: transparent; }
+.btn.primary:hover { background: color-mix(in srgb, var(--ink) 88%, var(--on)); border-color: transparent; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
+.btn.primary:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 .btn.danger { color: var(--reset); border-color: color-mix(in srgb, var(--reset) 32%, var(--line)); }
-.btn.danger:hover { background: color-mix(in srgb, var(--reset) 8%, transparent); border-color: var(--reset); }
+.btn.danger:hover { background: color-mix(in srgb, var(--reset) 8%, transparent); border-color: var(--reset); box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+.btn.danger:focus-visible { outline: 2px solid var(--reset); outline-offset: 2px; }
 .btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
-.btn.ghost:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink); }
-.btn.small { height: 26px; padding: 0 8px; font-size: 11px; }
-.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn.ghost:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+.btn.ghost:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
+.btn.small { height: 26px; padding: 0 8px; font-size: 11px; border-radius: var(--radius); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
 
 /* ---------- reset banner ---------- */
 
@@ -322,8 +328,9 @@ h1 { font-size: 15px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.
   padding-right: 6px;
 }
 
-.session { padding: 11px 0 12px; border-bottom: 1px solid var(--line); }
+.session { padding: 11px 0 12px; border-bottom: 1px solid var(--line); transition: background 130ms ease; }
 .session:first-child { padding-top: 2px; }
+.session:hover { background: color-mix(in srgb, var(--panel) 80%, transparent); }
 .session:last-child { border-bottom: 0; }
 
 .session-head {
@@ -352,21 +359,20 @@ h1 { font-size: 15px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.
 
 .ticks { display: flex; flex-direction: column; gap: 1px; margin-top: 7px; }
 
-.tick {
-  position: relative;
+.tick { position: relative;
   display: flex;
   align-items: flex-start;
   gap: 8px;
   width: 100%;
   padding: 4px 6px 4px 7px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: transparent;
   color: var(--muted);
   font-size: 10.5px;
   line-height: 1.38;
   text-align: left;
-  transition: background 120ms ease, color 120ms ease;
+  transition: background 120ms ease, color 120ms ease, border 120ms ease;
 }
 
 .tick::before {
@@ -574,7 +580,7 @@ h1 { font-size: 15px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.
 .answer-placeholder { color: var(--muted); font-size: 13px; }
 
 .answer-loading { display: grid; gap: 10px; padding: 4px 0; }
-.answer-loading span { display: block; height: 12px; border-radius: 6px; background: var(--line); position: relative; overflow: hidden; }
+.answer-loading span { display: block; height: 12px; border-radius: var(--radius); background: var(--line); position: relative; overflow: hidden; }
 .answer-loading span:nth-child(1) { width: 38%; height: 9px; }
 .answer-loading span:nth-child(2) { width: 92%; height: 18px; }
 .answer-loading span:nth-child(3) { width: 74%; height: 18px; }
@@ -671,12 +677,12 @@ h1 { font-size: 15px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.
 }
 
 .path-card:first-child { border-top: 0; }
-.path-card:hover { background: color-mix(in srgb, var(--ink) 2.5%, transparent); }
+.path-card:hover { background: color-mix(in srgb, var(--on) 2%, transparent); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
 .path-card.selected {
   padding-left: 12px;
   padding-right: 10px;
   background: color-mix(in srgb, var(--on) 5%, transparent);
-  box-shadow: inset 2px 0 0 var(--on);
+  box-shadow: inset 2px 0 0 var(--on), 0 1px 3px rgba(0,0,0,0.08);
 }
 
 .path-card-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -1016,12 +1022,12 @@ h1 { font-size: 15px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.
 }
 
 .memory:last-child { border-bottom: 0; }
-.memory:hover { background: color-mix(in srgb, var(--ink) 3%, transparent); }
+.memory:hover { background: color-mix(in srgb, var(--on) 3%, transparent); box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
 .memory.off { opacity: 0.55; }
 .memory.off:hover { opacity: 0.9; }
 .memory.focused {
   background: color-mix(in srgb, var(--on) 6%, transparent);
-  box-shadow: inset 2px 0 0 var(--on);
+  box-shadow: inset 2px 0 0 var(--on), 0 1px 3px rgba(0,0,0,0.08);
 }
 .memory.filtered { display: none; }
 
@@ -1050,8 +1056,8 @@ h1 { font-size: 15px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.
   transition: transform 150ms ease, background 150ms ease;
 }
 
-.switch[aria-pressed="true"] { background: var(--on); }
-.switch[aria-pressed="true"] .knob { transform: translateX(15px); background: #fff; }
+.switch[aria-checked="true"] { background: var(--on); }
+.switch[aria-checked="true"] .knob { transform: translateX(15px); background: #fff; }
 
 .memory-body { min-width: 0; }
 
@@ -1107,7 +1113,7 @@ h1 { font-size: 15px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.
   overflow: auto;
   padding: 20px;
   border: 1px solid var(--line-strong);
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: var(--panel);
   box-shadow: var(--shadow);
 }
@@ -1262,7 +1268,7 @@ h1 { font-size: 15px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.
 .skeleton-row, .skeleton-line {
   position: relative;
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--line);
 }
 
@@ -1284,7 +1290,7 @@ h1 { font-size: 15px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.
 .error-box {
   padding: 9px 10px;
   border: 1px solid color-mix(in srgb, var(--reset) 38%, var(--line));
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: color-mix(in srgb, var(--reset) 7%, transparent);
   color: var(--reset);
   font-size: 11.5px;

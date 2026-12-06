@@ -10,11 +10,15 @@ from datetime import datetime, timezone
 
 from . import db as paths
 
-MEMORY_LABELS = ("Session", "Checkpoint", "Memory", "Commit", "File", "Skill", "Agent")
-
 
 def _rows(conn, query: str, params: dict | None = None) -> list[dict]:
     return [row.data() for row in conn.execute(query, params or {})]
+
+
+def _one(conn, query: str, params: dict | None = None) -> dict | None:
+    """Exactly one row, or None. Result.single() raises on zero or many rows."""
+    rows = _rows(conn, query, params)
+    return rows[0] if len(rows) == 1 else None
 
 
 def _now() -> str:
@@ -22,14 +26,18 @@ def _now() -> str:
 
 
 def all_memories(conn) -> list[dict]:
-    """Every memory with its source checkpoint, session, agent scope and skills."""
+    """Every memory with its source checkpoint, session, agent scope and skills.
+
+    The provenance path is projected by Cypher (see `provenance_ids`), not
+    reassembled from separate columns.
+    """
     memories = _rows(
         conn,
         """
-        MATCH (m:Memory)-[:FROM]->(ck:Checkpoint)<-[:HAS]-(s:Session)
+        MATCH p = (m:Memory)-[:FROM]->(ck:Checkpoint)<-[:HAS]-(s:Session)
         MATCH (m)-[:SCOPED_TO]->(a:Agent)
         OPTIONAL MATCH (s)-[:USED_SKILL]->(sk:Skill)
-        WITH m, ck, s, a, collect(DISTINCT sk.name) AS skills
+        WITH m, ck, s, a, p, collect(DISTINCT sk.name) AS skills
         RETURN m.id            AS id,
                m.kind          AS kind,
                m.text          AS text,
@@ -45,6 +53,7 @@ def all_memories(conn) -> list[dict]:
                a.id            AS agent_id,
                a.name          AS agent_name,
                a.is_subagent   AS agent_is_subagent,
+               [n IN nodes(p) | n.id] + [a.id] AS provenance_ids,
                skills
         ORDER BY m.created_at, m.id
         """,
@@ -95,6 +104,7 @@ def all_memories(conn) -> list[dict]:
                     "name": row["agent_name"],
                     "is_subagent": bool(row["agent_is_subagent"]),
                 },
+                "provenance_ids": row["provenance_ids"],
                 "skills": row["skills"] or [],
                 "supersedes": sup_map.get(row["id"], []),
                 "informed_commits": informed_map.get(row["id"], []),
@@ -118,17 +128,37 @@ def active_for_agent(conn, agent_id: str) -> list[dict]:
         {"agent_id": agent_id},
     )
     for row in rows:
-        row["path"] = f"{row['memory_id']} -> {row['checkpoint_id']} -> {row['session_id']}"
+        # The path comes from Cypher (nodes(p)); this only formats it.
+        row["path"] = " -> ".join(row.pop("path_ids"))
     return rows
 
 
+def active_conflicts(conn, ids: set[str] | list[str]) -> list[dict]:
+    """Active SUPERSEDES pairs, as a traversal rather than a Python set check."""
+    return _rows(
+        conn,
+        """
+        MATCH (new:Memory)-[:SUPERSEDES]->(old:Memory)
+        WHERE new.id IN $ids AND old.id IN $ids
+        RETURN new.id AS new_id, old.id AS old_id
+        ORDER BY new.id, old.id
+        """,
+        {"ids": list(ids)},
+    )
+
+
 def scope_ids(conn, agent_id: str) -> set[str]:
-    row = conn.execute(
-        "MATCH (a:Agent {id: $id}) RETURN coalesce(a.parent_id, a.id) AS parent_id",
-        {"id": agent_id},
-    ).single()
-    parent = row["parent_id"]
-    return {agent_id, parent}
+    """The agent plus every ancestor in the hierarchy."""
+    rows = _rows(conn, "MATCH (a:Agent) RETURN a.id AS id, a.parent_id AS parent_id")
+    parents = {row["id"]: row["parent_id"] for row in rows}
+    if agent_id not in parents:
+        raise KeyError(f"unknown agent: {agent_id}")
+    ids = {agent_id}
+    current = parents[agent_id]
+    while current and current not in ids:
+        ids.add(current)
+        current = parents.get(current)
+    return ids
 
 
 def status(conn) -> dict:
@@ -166,8 +196,8 @@ def status(conn) -> dict:
 
 
 def _next_event(conn) -> tuple[str, int]:
-    n = conn.execute("MATCH (e:Event) RETURN count(e) AS n").single()["n"]
-    seq = int(n) + 1
+    row = _one(conn, "MATCH (e:Event) RETURN coalesce(max(e.seq), 0) AS n")
+    seq = int(row["n"] if row else 0) + 1
     return f"evt-{seq:04d}", seq
 
 
@@ -194,10 +224,11 @@ def write_event(conn, kind: str, note: str, affected: list[dict], at: str | None
 
 
 def toggle(conn, memory_id: str, active: bool) -> dict:
-    row = conn.execute(
+    row = _one(
+        conn,
         "MATCH (m:Memory {id: $id}) RETURN m.active AS active",
         {"id": memory_id},
-    ).single()
+    )
     if row is None:
         raise KeyError(f"unknown memory: {memory_id}")
     if bool(row["active"]) == bool(active):
@@ -217,7 +248,7 @@ def toggle(conn, memory_id: str, active: bool) -> dict:
         )
         conn.commit()
     except Exception:
-        conn.execute("ROLLBACK")
+        conn.rollback()
         raise
     finally:
         conn.autocommit = True
@@ -239,7 +270,7 @@ def reset_all(conn) -> dict:
         )
         conn.commit()
     except Exception:
-        conn.execute("ROLLBACK")
+        conn.rollback()
         raise
     finally:
         conn.autocommit = True
@@ -270,7 +301,7 @@ def restore(conn, memory_ids: list[str]) -> dict:
         )
         conn.commit()
     except Exception:
-        conn.execute("ROLLBACK")
+        conn.rollback()
         raise
     finally:
         conn.autocommit = True
@@ -353,15 +384,38 @@ def sessions(conn) -> list[dict]:
     return rows
 
 
+def parse_instant(value: str) -> str:
+    """Validate an ISO-8601 instant and normalize it to the store's UTC format.
+
+    The store writes "YYYY-MM-DDTHH:MM:SSZ". The time-travel query compares
+    strings, so "2026-11-25T00:00:00+00:00" must become "2026-11-25T00:00:00Z"
+    or it would sort wrong.
+    """
+    text = (value or "").strip()
+    if not text:
+        raise ValueError("at is required")
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError(f"invalid ISO-8601 timestamp: {value!r}") from exc
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def why_commit(conn, sha: str) -> dict:
-    full = sha
-    if len(sha) < 40:
-        row = conn.execute(
+    prefix = (sha or "").strip()
+    if not prefix:
+        return {"sha": "", "commit": None, "memories": []}
+    full = prefix
+    if len(prefix) < 40:
+        row = _one(
+            conn,
             "MATCH (c:Commit) WHERE c.sha STARTS WITH $sha RETURN c.sha AS sha LIMIT 1",
-            {"sha": sha},
-        ).single()
+            {"sha": prefix},
+        )
         if row is None:
-            return {"sha": sha, "commit": None, "memories": []}
+            return {"sha": prefix, "commit": None, "memories": []}
         full = row["sha"]
     rows = _rows(
         conn,
@@ -376,7 +430,7 @@ def time_travel(conn, at: str) -> list[dict]:
     return _rows(
         conn,
         (paths.QUERY_DIR / "05_time_travel.cypher").read_text(encoding="utf-8"),
-        {"at": at},
+        {"at": parse_instant(at)},
     )
 
 

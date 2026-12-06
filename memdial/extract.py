@@ -141,7 +141,7 @@ def extract(conn) -> dict:
                 linked += 1
         conn.commit()
     except Exception:
-        conn.execute("ROLLBACK")
+        conn.rollback()
         raise
     finally:
         conn.autocommit = True

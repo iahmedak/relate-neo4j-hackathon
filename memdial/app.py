@@ -28,6 +28,22 @@ STATIC = {
 }
 
 
+def as_bool(value) -> bool:
+    """Parse a JSON boolean without bool('false') == True surprises."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        return value.strip().lower() in ("1", "true", "yes", "on")
+    return bool(value)
+
+
+def error_text(exc: Exception) -> str:
+    """KeyError's str() adds quotes; show the message instead."""
+    if isinstance(exc, KeyError) and exc.args:
+        return str(exc.args[0])
+    return str(exc)
+
+
 def snapshot(conn) -> dict:
     return {
         "status": ops.status(conn),
@@ -44,6 +60,26 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt: str, *args) -> None:
         print(f"[ui] {self.address_string()} {fmt % args}")
+
+    def _host_ok(self) -> bool:
+        """Reject DNS rebinding and cross-site writes.
+
+        The UI is a localhost app: Host must be loopback, and a browser-sent
+        Origin must match it. Without this a random web page could POST to the
+        local server (CSRF) or read it through a rebound hostname.
+        """
+        port = self.server.server_address[1]
+        hosts = {f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}"}
+        hosts |= {"127.0.0.1", "localhost", "[::1]"}
+        host = (self.headers.get("Host") or "").strip().lower()
+        if host not in hosts:
+            return False
+        origin = (self.headers.get("Origin") or "").strip().lower()
+        if origin:
+            allowed = {f"http://{value}" for value in hosts}
+            if origin not in allowed:
+                return False
+        return True
 
     def _json(self, payload: dict, status: int = 200) -> None:
         body = json.dumps(payload, ensure_ascii=False, default=str).encode("utf-8")
@@ -82,6 +118,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
         path = parsed.path
+        if not self._host_ok():
+            self._json({"error": "forbidden host or origin"}, 403)
+            return
         try:
             if path in ("/", "/index.html"):
                 self._file(db.UI_DIR / "index.html", STATIC["index.html"])
@@ -154,11 +193,20 @@ class Handler(BaseHTTPRequestHandler):
                 return
 
             self._json({"error": "not found"}, 404)
+        except (ValueError, KeyError) as exc:
+            self._json({"error": error_text(exc)}, 400)
         except Exception as exc:  # keep the UI readable when Relate rejects a query
             self._json({"error": str(exc)}, 500)
 
     def do_POST(self) -> None:  # noqa: N802
         path = urlparse(self.path).path
+        if not self._host_ok():
+            self._json({"error": "forbidden host or origin"}, 403)
+            return
+        content_type = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if content_type != "application/json":
+            self._json({"error": "Content-Type must be application/json"}, 415)
+            return
         try:
             body = self._body()
             if path == "/api/ask":
@@ -194,7 +242,7 @@ class Handler(BaseHTTPRequestHandler):
                 memory_id = str(body.get("id", ""))
                 if not memory_id:
                     raise ValueError("id is required")
-                active = bool(body.get("active"))
+                active = as_bool(body.get("active"))
                 with LOCK:
                     conn = db.connect()
                     try:
@@ -232,10 +280,16 @@ class Handler(BaseHTTPRequestHandler):
 
             if path == "/api/query":
                 name = str(body.get("name", ""))
-                if "/" in name or "\\" in name or not name.endswith(".cypher"):
+                if (
+                    not name
+                    or ":" in name
+                    or "/" in name
+                    or "\\" in name
+                    or not name.endswith(".cypher")
+                ):
                     raise ValueError("name must be a query file")
-                query_path = db.QUERY_DIR / name
-                if not query_path.exists():
+                query_path = (db.QUERY_DIR / name).resolve()
+                if query_path.parent != db.QUERY_DIR.resolve() or not query_path.is_file():
                     raise ValueError(f"unknown query: {name}")
                 params = body.get("params") or {}
                 if not isinstance(params, dict):

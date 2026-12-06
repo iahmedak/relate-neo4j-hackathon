@@ -1,8 +1,9 @@
 """Memory Dial MCP server.
 
 The agent surface. Every tool opens the store read-only and returns only
-active memories in the agent's scope. If a memory is switched off in the UI,
-it cannot appear here: that filter is the product.
+currently active memories in the agent's scope. If a memory is switched off in
+the UI, it cannot appear here: that filter is the product. The browser UI is the
+full inspector; this server is the context boundary.
 
 Run:
     python -m memdial.mcp_server
@@ -31,6 +32,11 @@ mcp = MCPServer(
 )
 
 
+def _error(exc: Exception) -> dict:
+    message = exc.args[0] if isinstance(exc, KeyError) and exc.args else exc
+    return {"error": str(message)}
+
+
 @mcp.tool()
 def list_active_memories(agent: str = "main") -> dict:
     """List active memories the agent may use, with source paths.
@@ -40,8 +46,11 @@ def list_active_memories(agent: str = "main") -> dict:
     """
     conn = db.connect(read_only=True)
     try:
+        ops.scope_ids(conn, agent)  # reject an unknown agent instead of returning []
         memories = ops.active_for_agent(conn, agent)
         return {"agent": agent, "count": len(memories), "memories": memories}
+    except (KeyError, ValueError) as exc:
+        return _error(exc)
     finally:
         conn.close()
 
@@ -57,6 +66,8 @@ def answer_from_memory(question: str, agent: str = "main") -> dict:
     conn = db.connect(read_only=True)
     try:
         return ask.answer(conn, question, agent)
+    except (KeyError, ValueError) as exc:
+        return _error(exc)
     finally:
         conn.close()
 
@@ -73,29 +84,37 @@ def memory_status() -> dict:
 
 @mcp.tool()
 def why_commit(sha: str) -> dict:
-    """Show the memories recorded as informing a commit.
+    """Show the active memories recorded as informing a commit.
 
     Args:
         sha: Full commit SHA, or a unique prefix.
     """
     conn = db.connect(read_only=True)
     try:
-        return ops.why_commit(conn, sha)
+        result = ops.why_commit(conn, sha)
+        result["memories"] = [row for row in result["memories"] if row.get("active")]
+        return result
+    except (KeyError, ValueError) as exc:
+        return _error(exc)
     finally:
         conn.close()
 
 
 @mcp.tool()
 def memory_at_time(at: str) -> dict:
-    """Reconstruct which memories were active at an ISO-8601 instant.
+    """Reconstruct which currently active memories were active at an instant.
 
     Args:
-        at: Timestamp such as "2026-11-20T00:00:00Z".
+        at: ISO-8601 timestamp such as "2026-11-20T00:00:00Z".
     """
     conn = db.connect(read_only=True)
     try:
-        memories = ops.time_travel(conn, at)
+        memories = [
+            row for row in ops.time_travel(conn, at) if row.get("active_now")
+        ]
         return {"at": at, "count": len(memories), "memories": memories}
+    except (KeyError, ValueError) as exc:
+        return _error(exc)
     finally:
         conn.close()
 

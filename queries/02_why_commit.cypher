@@ -7,6 +7,7 @@
 // Params: $sha (string)
 
 MATCH (c:Commit {sha: $sha})<-[:INFORMED]-(m:Memory)-[:FROM]->(ck:Checkpoint)<-[:HAS]-(s:Session)
+OPTIONAL MATCH (c)-[:CHANGED]->(f:File)
 RETURN c.sha        AS sha,
        c.message    AS commit,
        m.id         AS memory_id,
@@ -14,5 +15,6 @@ RETURN c.sha        AS sha,
        m.text       AS text,
        ck.id        AS checkpoint_id,
        ck.summary   AS checkpoint,
-       s.id         AS session_id
+       s.id         AS session_id,
+       collect(DISTINCT f.path) AS files
 ORDER BY m.id
