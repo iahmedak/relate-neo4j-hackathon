@@ -18,3 +18,5 @@ tmp_*.rl
 .DS_Store
 Thumbs.db
 *.log
+
+.vercel
