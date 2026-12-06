@@ -5,12 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Memory Dial</title>
   <meta name="description" content="A coding agent's memory as a graph you can switch on and off.">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <span class="brand-mark" aria-hidden="true"></span>
+      <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
+        <circle class="dial-ring" cx="24" cy="24" r="19.5"/>
+        <circle class="dial-node on" cx="24" cy="4.5" r="3.2"/>
+        <circle class="dial-node" cx="40.887" cy="33.75" r="3.2"/>
+        <circle class="dial-node" cx="7.113" cy="33.75" r="3.2"/>
+        <line class="dial-needle" x1="24" y1="24" x2="24" y2="10.5"/>
+        <circle class="dial-hub" cx="24" cy="24" r="4"/>
+        <circle class="dial-hub-core" cx="24" cy="24" r="1.5"/>
+      </svg>
       <div class="brand-copy">
         <h1>Memory Dial</h1>
         <p class="tagline">A coding agent's memory, switched</p>

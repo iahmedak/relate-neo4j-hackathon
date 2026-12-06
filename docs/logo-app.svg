@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Memory Dial app icon">
+  <title>Memory Dial</title>
+  <rect width="128" height="128" rx="28" fill="#1d1d1f"/>
+  <circle cx="64" cy="64" r="40" fill="none" stroke="#f5f5f7" stroke-width="4"/>
+  <circle cx="64" cy="24" r="6" fill="#30d158"/>
+  <circle cx="98.641" cy="84" r="6" fill="#f5f5f7"/>
+  <circle cx="29.359" cy="84" r="6" fill="#f5f5f7"/>
+  <line x1="64" y1="64" x2="64" y2="35" stroke="#30d158" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="64" cy="64" r="8" fill="#f5f5f7"/>
+  <circle cx="64" cy="64" r="3" fill="#1d1d1f"/>
+</svg>
