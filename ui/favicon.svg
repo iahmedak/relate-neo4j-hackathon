@@ -2,22 +2,18 @@
   <title>Memory Dial</title>
   <style>
     .body { fill: #1d1d1f; }
-    .eye { fill: #f5f5f7; }
     .mouth { stroke: #f5f5f7; }
+    .accent { fill: #1e7a34; }
     @media (prefers-color-scheme: dark) {
       .body { fill: #f5f5f7; }
-      .eye { fill: #1d1d1f; }
       .mouth { stroke: #1d1d1f; }
+      .accent { fill: #30d158; }
     }
   </style>
-  <line x1="48" y1="30" x2="48" y2="16" stroke="#1d1d1f" stroke-width="3" stroke-linecap="round"/>
-  <circle cx="48" cy="12" r="4.5" fill="#1e7a34"/>
-  <rect class="body" x="18" y="28" width="60" height="44" rx="15"/>
-  <circle class="eye" cx="37" cy="47" r="6"/>
-  <circle class="eye" cx="59" cy="47" r="6"/>
-  <circle cx="37" cy="47" r="2.8" fill="#1e7a34"/>
-  <circle cx="59" cy="47" r="2.8" fill="#1e7a34"/>
-  <path class="mouth" d="M42 59 Q48 64 54 59" fill="none" stroke-width="2.5" stroke-linecap="round"/>
-  <rect class="body" x="34" y="76" width="28" height="12" rx="6"/>
-  <circle cx="48" cy="82" r="2.5" fill="#1e7a34"/>
+  <rect class="body" x="45" y="8" width="6" height="20" rx="3"/>
+  <circle class="accent" cx="48" cy="10" r="7"/>
+  <rect class="body" x="12" y="24" width="72" height="60" rx="20"/>
+  <circle class="accent" cx="35" cy="52" r="7"/>
+  <circle class="accent" cx="61" cy="52" r="7"/>
+  <path class="mouth" d="M41 68 Q48 74 55 68" fill="none" stroke-width="4" stroke-linecap="round"/>
 </svg>

@@ -1,16 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Memory Dial app icon">
   <title>Memory Dial</title>
-  <rect width="128" height="128" rx="28" fill="#f5f5f7"/>
+  <rect width="128" height="128" rx="28" fill="#1d1d1f"/>
   <g transform="translate(16 16)">
-    <line x1="48" y1="30" x2="48" y2="16" stroke="#1d1d1f" stroke-width="3" stroke-linecap="round"/>
-    <circle cx="48" cy="12" r="4.5" fill="#1e7a34"/>
-    <rect x="18" y="28" width="60" height="44" rx="15" fill="#1d1d1f"/>
-    <circle cx="37" cy="47" r="6" fill="#f5f5f7"/>
-    <circle cx="59" cy="47" r="6" fill="#f5f5f7"/>
-    <circle cx="37" cy="47" r="2.8" fill="#1e7a34"/>
-    <circle cx="59" cy="47" r="2.8" fill="#1e7a34"/>
-    <path d="M42 59 Q48 64 54 59" fill="none" stroke="#f5f5f7" stroke-width="2.5" stroke-linecap="round"/>
-    <rect x="34" y="76" width="28" height="12" rx="6" fill="#1d1d1f"/>
-    <circle cx="48" cy="82" r="2.5" fill="#1e7a34"/>
+    <rect x="45" y="8" width="6" height="20" rx="3" fill="#f5f5f7"/>
+    <circle cx="48" cy="10" r="7" fill="#30d158"/>
+    <rect x="12" y="24" width="72" height="60" rx="20" fill="#f5f5f7"/>
+    <circle cx="35" cy="52" r="7" fill="#1e7a34"/>
+    <circle cx="61" cy="52" r="7" fill="#1e7a34"/>
+    <path d="M41 68 Q48 74 55 68" fill="none" stroke="#1d1d1f" stroke-width="4" stroke-linecap="round"/>
   </g>
 </svg>
