@@ -208,6 +208,6 @@ research/           sources and the gallery difference statement
 
 ## Credits
 
-Built for the [Relate by Neo4j Hackathon](https://relate.devpost.com/) (theme: *Context, connected*). Relate is open source at [relatedb/relate](https://github.com/relatedb/relate); docs at [relatedb.ai](https://relatedb.ai). Fixture commits are generated locally and bundled in this repo. UI type is the system sans stack; no external assets are loaded.
+Built for the [Relate by Neo4j Hackathon](https://relate.devpost.com/) (theme: *Context, connected*). Relate is open source at [relatedb/relate](https://github.com/relatedb/relate); docs at [relatedb.ai](https://relatedb.ai). Fixture commits are generated locally and bundled in this repo. UI type is the system sans stack; no external assets are loaded. The logo wordmark is set in [Inter](https://rsms.me/inter/) (SIL Open Font License) and converted to outlines.
 
 MIT licensed. See [LICENSE](LICENSE).

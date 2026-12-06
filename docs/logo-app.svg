@@ -1,11 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Memory Dial app icon">
-  <title>Memory Dial</title>
-  <rect width="128" height="128" rx="28" fill="#1d1d1f"/>
-  <circle cx="64" cy="64" r="40" fill="none" stroke="#f5f5f7" stroke-width="4"/>
-  <circle cx="64" cy="24" r="6" fill="#30d158"/>
-  <circle cx="98.641" cy="84" r="6" fill="#f5f5f7"/>
-  <circle cx="29.359" cy="84" r="6" fill="#f5f5f7"/>
-  <line x1="64" y1="64" x2="64" y2="35" stroke="#30d158" stroke-width="4" stroke-linecap="round"/>
-  <circle cx="64" cy="64" r="8" fill="#f5f5f7"/>
-  <circle cx="64" cy="64" r="3" fill="#1d1d1f"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Memory Dial">
+<title>Memory Dial</title>
+<rect width="128" height="128" rx="28" fill="#1d1d1f"/>
+<g transform="translate(17.9 10.1) scale(0.0483)">
+  <path d="M134.6 1984.0V494.0H603.4L844.5 1178.1Q859.7 1225.6 879.2 1301.9Q898.6 1378.1 918.8 1466.1Q938.9 1554.0 956.4 1636.9Q974.0 1719.8 985.3 1781.2H925.5Q937.4 1721.2 954.6 1638.7Q971.9 1556.3 992.0 1468.1Q1012.1 1379.9 1031.6 1303.0Q1051.0 1226.1 1066.2 1178.1L1304.0 494.0H1773.7V1984.0H1467.3V1281.5Q1467.3 1232.8 1468.9 1160.0Q1470.5 1087.3 1472.8 1002.8Q1475.1 918.4 1477.2 832.5Q1479.2 746.6 1479.7 671.2H1499.4Q1480.1 754.2 1456.8 842.4Q1433.6 930.7 1410.3 1013.9Q1387.0 1097.2 1365.9 1166.5Q1344.8 1235.8 1329.7 1281.5L1083.1 1984.0H825.8L575.3 1281.5Q560.2 1236.2 539.3 1167.6Q518.4 1099.0 494.6 1016.2Q470.7 933.4 447.0 844.7Q423.3 756.0 401.5 671.2H425.4Q426.4 743.4 428.4 828.3Q430.4 913.3 432.5 998.4Q434.6 1083.6 436.4 1157.5Q438.2 1231.4 438.2 1281.5V1984.0Z" fill="#f5f5f7"/>
+  <circle cx="1668.8" cy="258.0" r="262.2" fill="#30d158"/>
+</g>
 </svg>

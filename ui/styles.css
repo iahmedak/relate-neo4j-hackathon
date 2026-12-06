@@ -162,19 +162,17 @@ code { font-family: var(--mono); }
 
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 
-.brand-mark {
-  width: 26px;
-  height: 26px;
-  flex: none;
+.brand-title { margin: 0; line-height: 0; }
+
+.brand-logo {
+  display: block;
+  height: 17px;
+  width: auto;
   color: var(--ink);
 }
 
-.brand-mark .dial-ring { fill: none; stroke: currentColor; stroke-width: 2.5; }
-.brand-mark .dial-node { fill: currentColor; }
-.brand-mark .dial-node.on { fill: var(--on); }
-.brand-mark .dial-needle { stroke: var(--on); stroke-width: 2.5; stroke-linecap: round; }
-.brand-mark .dial-hub { fill: currentColor; }
-.brand-mark .dial-hub-core { fill: var(--bg); }
+.brand-logo .wordmark { fill: currentColor; }
+.brand-logo .accent { fill: var(--on); }
 
 .brand-copy { min-width: 0; }
 
