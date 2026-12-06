@@ -169,7 +169,6 @@ code { font-family: var(--mono); }
 }
 
 .brand-mark .body { fill: var(--ink); }
-.brand-mark .mouth { fill: none; stroke: var(--bg); stroke-width: 4; stroke-linecap: round; }
 .brand-mark .accent { fill: var(--on); }
 
 .brand-copy { min-width: 0; }

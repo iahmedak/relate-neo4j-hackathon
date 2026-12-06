@@ -2,11 +2,9 @@
   <title>Memory Dial</title>
   <style>
     .body { fill: #1d1d1f; }
-    .mouth { stroke: #f5f5f7; }
     .accent { fill: #1e7a34; }
     @media (prefers-color-scheme: dark) {
       .body { fill: #f5f5f7; }
-      .mouth { stroke: #1d1d1f; }
       .accent { fill: #30d158; }
     }
   </style>
@@ -15,5 +13,4 @@
   <rect class="body" x="12" y="24" width="72" height="60" rx="20"/>
   <circle class="accent" cx="35" cy="52" r="7"/>
   <circle class="accent" cx="61" cy="52" r="7"/>
-  <path class="mouth" d="M41 68 Q48 74 55 68" fill="none" stroke-width="4" stroke-linecap="round"/>
 </svg>
