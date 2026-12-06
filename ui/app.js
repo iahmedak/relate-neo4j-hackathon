@@ -1,7 +1,9 @@
 'use strict';
 
-/* Memory Dial UI. No framework, no build step. The graph layout is a seeded
-   force simulation, so the same store produces the same picture every time. */
+/* Memory Dial UI. No framework, no build step.
+   The center of the page is the answer path: memory -> checkpoint -> session
+   -> agent, plus the commits the memory informed. The provenance map shows the
+   selected path only; the full graph is a deliberate, separate view. */
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -16,10 +18,18 @@ const els = {
   bannerText: $('#bannerText'),
   undoBtn: $('#undoBtn'),
   sessionList: $('#sessionList'),
+  sessionCount: $('#sessionCount'),
   graph: $('#graph'),
   graphEmpty: $('#graphEmpty'),
   graphHint: $('#graphHint'),
   legend: $('#legend'),
+  fullGraphBtn: $('#fullGraphBtn'),
+  fullGraphModal: $('#graphModal'),
+  fullGraph: $('#fullGraph'),
+  fullGraphHint: $('#fullGraphHint'),
+  fullGraphDetail: $('#fullGraphDetail'),
+  fullLegend: $('#fullLegend'),
+  closeFullGraph: $('#closeFullGraph'),
   memoryList: $('#memoryList'),
   memoryCount: $('#memoryCount'),
   agentFilter: $('#agentFilter'),
@@ -52,16 +62,14 @@ const state = {
   agent: 'main',
   skill: '',
   question: '',
+  answer: null,
   selectedMemory: null,
   selectedCheckpoint: null,
   selectedNode: null,
-  layout: null,
-  layoutKey: '',
+  askToken: 0,
   compare: null,
   resetPrevious: null,
   undoTimer: null,
-  graphWidth: 0,
-  graphHeight: 0,
 };
 
 const KIND_LABELS = {
@@ -70,10 +78,15 @@ const KIND_LABELS = {
   error_note: 'Error notes',
 };
 
-const FOCUS_EDGE_TYPES = new Set([
-  'HAS', 'FROM', 'SCOPED_TO', 'SUPERSEDES', 'IN', 'CHANGED', 'INFORMED',
-  'USED_SKILL', 'RUN_BY',
-]);
+const FULL_GRAPH_COLUMNS = {
+  Agent: { x: 0.5, top: 0.09, bottom: 0.135, title: 'AGENT' },
+  Session: { x: 0.07, top: 0.22, bottom: 0.58, title: 'SESSION' },
+  Skill: { x: 0.17, top: 0.72, bottom: 0.88, title: 'SKILL' },
+  Checkpoint: { x: 0.245, top: 0.2, bottom: 0.88, title: 'CHECKPOINT' },
+  Memory: { x: 0.44, top: 0.2, bottom: 0.88, title: 'MEMORY' },
+  Commit: { x: 0.66, top: 0.2, bottom: 0.88, title: 'COMMIT' },
+  File: { x: 0.84, top: 0.2, bottom: 0.86, title: 'FILE' },
+};
 
 /* ---------- boot ---------- */
 
@@ -82,32 +95,17 @@ document.addEventListener('DOMContentLoaded', init);
 function init() {
   applySavedTheme();
   bindEvents();
-  observeGraphSize();
-  loadBootstrap().catch((error) => {
-    showFatal(error.message);
-  });
-}
-
-function observeGraphSize() {
-  if (!window.ResizeObserver) return;
-  const observer = new ResizeObserver(() => {
-    const width = Math.round(els.graph.clientWidth);
-    const height = Math.round(els.graph.clientHeight);
-    if (!width || !height) return;
-    if (width === state.graphWidth && height === state.graphHeight) return;
-    state.graphWidth = width;
-    state.graphHeight = height;
-    state.layoutKey = '';
-    renderGraph();
-  });
-  observer.observe(els.graph);
+  loadBootstrap().catch((error) => showFatal(error.message));
 }
 
 function bindEvents() {
   els.askForm.addEventListener('submit', (event) => {
     event.preventDefault();
     state.question = els.question.value.trim();
-    if (state.question) askQuestion();
+    if (!state.question) return;
+    state.selectedMemory = null;
+    state.selectedCheckpoint = null;
+    askQuestion();
   });
 
   els.agentFilter.addEventListener('change', () => {
@@ -115,8 +113,9 @@ function bindEvents() {
     state.selectedMemory = null;
     state.selectedCheckpoint = null;
     state.selectedNode = null;
+    renderSessions();
     renderMemories();
-    applyGraphSelection();
+    renderMiniGraph();
     if (!els.compareModal.hidden) populateCompareMemories();
     askQuestion();
   });
@@ -124,7 +123,6 @@ function bindEvents() {
   els.skillFilter.addEventListener('change', () => {
     state.skill = els.skillFilter.value;
     renderMemories();
-    applyGraphSelection();
   });
 
   els.resetBtn.addEventListener('click', resetAll);
@@ -133,6 +131,12 @@ function bindEvents() {
   els.closeCompare.addEventListener('click', closeCompare);
   els.runCompare.addEventListener('click', runCompare);
   els.themeBtn.addEventListener('click', toggleTheme);
+  els.fullGraphBtn.addEventListener('click', openFullGraph);
+  els.closeFullGraph.addEventListener('click', closeFullGraph);
+
+  els.fullGraphModal.addEventListener('click', (event) => {
+    if (event.target === els.fullGraphModal) closeFullGraph();
+  });
 
   els.compareModal.addEventListener('click', (event) => {
     if (event.target === els.compareModal) closeCompare();
@@ -147,33 +151,14 @@ function bindEvents() {
 
   els.compareMemory.addEventListener('change', runCompare);
 
-  els.graph.addEventListener('click', (event) => {
-    if (event.target === els.graph) {
-      state.selectedMemory = null;
-      state.selectedCheckpoint = null;
-      state.selectedNode = null;
-      renderSessions();
-      renderMemories();
-      applyGraphSelection();
-    }
-  });
-
-  let resizeTimer = null;
-  window.addEventListener('resize', () => {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => {
-      state.layoutKey = '';
-      renderGraph();
-    }, 120);
-  });
-
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
-      if (!els.compareModal.hidden) closeCompare();
+      if (!els.fullGraphModal.hidden) closeFullGraph();
+      else if (!els.compareModal.hidden) closeCompare();
       else if (!els.banner.hidden) hideBanner();
     }
     if ((event.key === 'r' || event.key === 'R') && !isTyping(event.target)) {
-      if (!els.compareModal.hidden) return;
+      if (!els.compareModal.hidden || !els.fullGraphModal.hidden) return;
       event.preventDefault();
       resetAll();
     }
@@ -194,6 +179,10 @@ async function loadBootstrap() {
   populateAgents();
   populateSkills();
   renderSuggestions();
+
+  if (state.store) {
+    els.status.title = `${state.store.path} · ${state.store.mode} · ${formatBytes(state.store.bytes)}`;
+  }
 
   state.question = state.suggestions[0]?.question || 'How should the export endpoint paginate large results?';
   els.question.value = state.question;
@@ -223,11 +212,18 @@ function applySnapshot(snapshot) {
   if (snapshot.memories) state.memories = snapshot.memories;
   if (snapshot.sessions) state.sessions = snapshot.sessions;
   if (snapshot.events) state.events = snapshot.events;
+
+  if (state.selectedMemory && !state.memories.some((memory) => memory.id === state.selectedMemory)) {
+    state.selectedMemory = null;
+    state.selectedCheckpoint = null;
+  }
+
   renderStatus();
   renderSessions();
-  renderGraph();
   renderMemories();
   renderEvents();
+  renderMiniGraph();
+  if (!els.fullGraphModal.hidden) renderFullGraph();
 }
 
 function renderStatus() {
@@ -242,11 +238,15 @@ function renderStatus() {
 }
 
 function renderSessions() {
+  const scrollTop = els.sessionList.scrollTop;
   els.sessionList.replaceChildren();
+  els.sessionCount.textContent = `${state.sessions.length} total`;
+
   if (!state.sessions.length) {
     els.sessionList.append(el('p', 'answer-placeholder', 'No sessions in the store.'));
     return;
   }
+
   for (const session of state.sessions) {
     const card = el('div', 'session');
     const head = el('div', 'session-head');
@@ -262,20 +262,22 @@ function renderSessions() {
       tick.dataset.checkpoint = checkpoint.id;
       tick.setAttribute('aria-pressed', String(state.selectedCheckpoint === checkpoint.id));
       tick.title = `${checkpoint.id} · ${checkpoint.summary}`;
-      tick.textContent = checkpoint.summary;
+      tick.append(el('span', null, checkpoint.summary));
       tick.addEventListener('click', () => selectCheckpoint(checkpoint.id));
       ticks.append(tick);
     }
     card.append(ticks);
     els.sessionList.append(card);
   }
+  els.sessionList.scrollTop = scrollTop;
 }
 
 function renderMemories() {
+  const scrollTop = els.memoryList.scrollTop;
   els.memoryList.replaceChildren();
   const visible = visibleMemories();
   const active = visible.filter((memory) => memory.active).length;
-  els.memoryCount.textContent = `${visible.length} shown · ${active} active`;
+  els.memoryCount.textContent = `${visible.length} shown · ${active} on`;
 
   if (!visible.length) {
     els.memoryList.append(
@@ -294,11 +296,10 @@ function renderMemories() {
     head.append(el('span', null, String(group.length)));
     section.append(head);
 
-    for (const memory of group) {
-      section.append(memoryRow(memory));
-    }
+    for (const memory of group) section.append(memoryRow(memory));
     els.memoryList.append(section);
   }
+  els.memoryList.scrollTop = scrollTop;
 }
 
 function memoryRow(memory) {
@@ -306,145 +307,49 @@ function memoryRow(memory) {
   row.dataset.id = memory.id;
   row.tabIndex = 0;
   row.classList.toggle('off', !memory.active);
-  row.classList.toggle('focused', state.selectedMemory === memory.id ||
-    state.selectedCheckpoint === memory.checkpoint.id);
+  row.classList.toggle('focused', state.selectedMemory === memory.id);
 
   const toggle = document.createElement('button');
   toggle.type = 'button';
   toggle.className = 'switch';
+  toggle.setAttribute('role', 'switch');
+  toggle.setAttribute('aria-checked', String(memory.active));
   toggle.setAttribute('aria-pressed', String(memory.active));
   toggle.setAttribute('aria-label', `${memory.active ? 'Switch off' : 'Switch on'} memory ${memory.id}`);
-  toggle.append(el('span', 'dot'));
-  toggle.append(el('span', null, memory.active ? 'Active' : 'Off'));
+  toggle.append(el('span', 'knob'));
   toggle.addEventListener('click', (event) => {
     event.stopPropagation();
     toggleMemory(memory.id, !memory.active);
   });
 
   const body = el('div', 'memory-body');
+  const top = el('div', 'memory-top');
+  top.append(el('span', `kind-tag ${memory.kind}`, memory.kind.replace('_', ' ')));
+  top.append(el('span', 'memory-id', memory.id));
+  body.append(top);
   body.append(el('p', 'memory-text', memory.text));
 
-  const meta = el('div', 'memory-meta');
-  meta.append(el('span', 'kind', memory.kind));
-  meta.append(el('span', null, memory.checkpoint.id));
-  meta.append(el('span', null, memory.session.id));
-  meta.append(el('span', null, memory.agent.id));
-  for (const skill of memory.skills) meta.append(el('span', null, skill));
-  body.append(meta);
+  const meta = [memory.checkpoint.id, memory.session.id, memory.agent.id, ...memory.skills];
+  const metaLine = el('div', 'memory-meta', meta.join(' · '));
+  metaLine.title = meta.join(' · ');
+  body.append(metaLine);
 
   row.append(toggle, body);
   row.addEventListener('click', (event) => {
     if (event.target.closest('.switch')) return;
-    selectMemory(memory.id);
+    selectMemory(memory.id, { reveal: true });
   });
   row.addEventListener('keydown', (event) => {
     if (event.target !== row) return;
-    if (event.key === ' ' || event.key === 'Enter') {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      selectMemory(memory.id, { reveal: true });
+    } else if (event.key === ' ') {
       event.preventDefault();
       toggleMemory(memory.id, !memory.active);
     }
   });
   return row;
-}
-
-function renderGraph() {
-  els.graph.replaceChildren();
-  if (!state.graph.nodes.length) {
-    els.graphEmpty.hidden = false;
-    els.graphEmpty.textContent = 'No graph data.';
-    return;
-  }
-  els.graphEmpty.hidden = true;
-
-  const width = Math.max(320, Math.round(els.graph.clientWidth || 900));
-  const height = Math.max(360, Math.round(els.graph.clientHeight || 620));
-  els.graph.setAttribute('viewBox', `0 0 ${width} ${height}`);
-  ensureLayout(width, height);
-
-  const edgeLayer = svgEl('g', { class: 'edges' });
-  const nodeLayer = svgEl('g', { class: 'nodes' });
-
-  for (const edge of state.graph.edges) {
-    const source = state.layout[edge.source];
-    const target = state.layout[edge.target];
-    if (!source || !target) continue;
-    const line = svgEl('line', {
-      class: 'edge',
-      x1: source.x, y1: source.y, x2: target.x, y2: target.y,
-    });
-    line.dataset.source = edge.source;
-    line.dataset.target = edge.target;
-    line.dataset.type = edge.type;
-    edgeLayer.append(line);
-  }
-
-  for (const node of state.graph.nodes) {
-    const point = state.layout[node.id];
-    if (!point) continue;
-    const group = svgEl('g', {
-      class: `node kind-${node.kind}${node.label === 'Memory' ? ' memory' : ''}${node.label === 'Memory' && !node.active ? ' inactive' : ''}`,
-      transform: `translate(${point.x.toFixed(2)}, ${point.y.toFixed(2)})`,
-      tabindex: '0',
-      role: 'button',
-    });
-    group.dataset.id = node.id;
-    group.dataset.label = node.label;
-
-    const shape = makeShape(node);
-    group.append(shape);
-
-    const label = nodeLabel(node);
-    if (label) {
-      const text = svgEl('text', { class: 'label', y: shapeRadius(node) + 11 });
-      text.textContent = truncate(label, node.label === 'Memory' ? 26 : 18);
-      group.append(text);
-    }
-
-    const title = svgEl('title');
-    title.textContent = `${node.label} · ${node.id}\n${node.text || ''}`;
-    group.append(title);
-
-    group.addEventListener('click', (event) => {
-      event.stopPropagation();
-      if (node.label === 'Memory') selectMemory(node.id);
-      else if (node.label === 'Checkpoint') selectCheckpoint(node.id);
-      else selectNode(node.id);
-    });
-    group.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        if (node.label === 'Memory') selectMemory(node.id);
-        else if (node.label === 'Checkpoint') selectCheckpoint(node.id);
-        else selectNode(node.id);
-      }
-    });
-
-    nodeLayer.append(group);
-  }
-
-  els.graph.append(edgeLayer, nodeLayer);
-  renderLegend();
-  applyGraphSelection();
-}
-
-function renderLegend() {
-  els.legend.replaceChildren();
-  const items = [
-    ['decision', 'var(--on)', ''],
-    ['fact', 'var(--link)', ''],
-    ['error note', 'var(--reset)', ''],
-    ['session', 'var(--muted)', ''],
-    ['commit', 'var(--amber)', 'square'],
-    ['skill', 'var(--violet)', 'diamond'],
-  ];
-  for (const [label, color, shape] of items) {
-    const span = el('span');
-    const dot = document.createElement('i');
-    dot.style.background = color;
-    if (shape) dot.className = shape;
-    span.append(dot, document.createTextNode(label));
-    els.legend.append(span);
-  }
 }
 
 function renderEvents() {
@@ -463,6 +368,7 @@ function renderEvents() {
       null,
       `${formatTime(event.at)} · ${event.note}${event.affected?.length ? ` · ${event.affected.length} memories` : ''}`
     );
+    detail.title = event.note || '';
     item.append(kind, detail);
     els.eventList.append(item);
   }
@@ -482,7 +388,6 @@ function renderSuggestions() {
       state.question = suggestion.question;
       els.question.value = suggestion.question;
       renderMemories();
-      applyGraphSelection();
       askQuestion();
     });
     els.suggestions.append(button);
@@ -494,151 +399,564 @@ function renderSuggestions() {
 async function askQuestion() {
   const question = state.question.trim();
   if (!question) return;
-  els.answer.replaceChildren(el('p', 'answer-placeholder', 'Asking…'));
+
+  const token = ++state.askToken;
+  els.answer.replaceChildren(loadingBlock());
+
   try {
     const data = await api('/api/ask', {
       method: 'POST',
       body: JSON.stringify({ question, agent: state.agent }),
     });
-    els.answer.replaceChildren();
-    renderAnswer(data, els.answer);
+    if (token !== state.askToken) return;
+
+    state.answer = data;
+    if (data.used.length) {
+      const usedIds = new Set(data.used.map((memory) => memory.id));
+      if (!state.selectedMemory || !usedIds.has(state.selectedMemory)) {
+        state.selectedMemory = data.used[0].id;
+        state.selectedCheckpoint = data.used[0].checkpoint.id;
+      }
+      state.selectedNode = state.selectedMemory;
+    }
+
+    renderAnswer(data);
+    renderSessions();
+    renderMemories();
+    renderMiniGraph();
+    revealFocusedMemory();
   } catch (error) {
+    if (token !== state.askToken) return;
     els.answer.replaceChildren(el('div', 'error-box', `Query error: ${error.message}`));
   }
 }
 
-function renderAnswer(data, container) {
-  const head = el('div', 'answer-head');
+function renderAnswer(data) {
+  els.answer.replaceChildren();
+
+  const meta = el('div', 'answer-meta');
+  meta.append(el('span', 'answer-kicker', 'Answer'));
   const used = el(
     'span',
     `used-count${data.used_count === 0 ? ' zero' : ''}${data.conflict ? ' conflict' : ''}`,
-    `Used ${data.used_count} active ${data.used_count === 1 ? 'memory' : 'memories'}`
+    data.used_count === 0
+      ? 'No active memory used'
+      : `Used ${data.used_count} active ${data.used_count === 1 ? 'memory' : 'memories'}`
   );
-  head.append(used);
-  head.append(el('span', 'agent-chip', `agent: ${data.agent}`));
-  if (data.conflict) head.append(el('span', 'agent-chip', 'conflict detected'));
-  container.append(head);
+  meta.append(used);
+  meta.append(el('span', 'agent-chip', `agent: ${data.agent}`));
+  if (data.conflict) meta.append(el('span', 'conflict-chip', 'Conflict'));
+  els.answer.append(meta);
 
-  container.append(el('p', 'answer-text', data.answer));
-
-  if (data.used.length) {
-    const list = el('ul', 'paths');
-    for (const memory of data.used) {
-      const item = el('li', 'path');
-      item.append(el('span', 'path-text', memory.path));
-      item.append(el('span', 'path-note', `· ${memory.checkpoint.summary}`));
-      list.append(item);
-    }
-    container.append(list);
+  if (data.conflict) {
+    const pairs = (data.conflicts || [])
+      .map((conflict) => `${conflict.new} supersedes ${conflict.old}`)
+      .join(', ');
+    els.answer.append(
+      el(
+        'p',
+        'conflict-note',
+        `Conflicting memories are both switched on: ${pairs}. The newer one wins, but the dial is lying to the agent.`
+      )
+    );
   }
+
+  if (!data.used.length) {
+    els.answer.append(el('p', 'answer-text', data.answer));
+    return;
+  }
+
+  const statements = el('ul', 'answer-statements');
+  for (const memory of data.used) {
+    const item = el('li', 'statement');
+    const head = el('div', 'statement-head');
+    head.append(el('span', `kind-tag ${memory.kind}`, memory.kind.replace('_', ' ')));
+    head.append(el('span', 'statement-id', memory.id));
+    item.append(head);
+    item.append(el('p', 'answer-text', memory.text));
+
+    const source = el(
+      'p',
+      'statement-source',
+      `${memory.checkpoint.id} · ${memory.checkpoint.summary} · ${memory.session.id}`
+    );
+    source.title = `${memory.path} · informed ${memory.informed_commits.length} commit(s)`;
+    item.append(source);
+    statements.append(item);
+  }
+  els.answer.append(statements);
+
+  const pathHero = el('section', 'path-hero');
+  const pathHead = el('div', 'path-hero-head');
+  const pathHeadCopy = el('div');
+  pathHeadCopy.append(el('p', 'eyebrow', 'Answer paths'));
+  pathHead.append(pathHeadCopy);
+  pathHead.append(el('p', 'path-hero-note', 'Every answer carries its graph path. Click one to trace it.'));
+  pathHero.append(pathHead);
+
+  const list = el('div', 'path-list');
+  data.used.forEach((memory, index) => list.append(pathCard(memory, index)));
+  pathHero.append(list);
+  els.answer.append(pathHero);
+}
+
+function pathCard(memory, index) {
+  const card = el('article', `path-card${state.selectedMemory === memory.id ? ' selected' : ''}`);
+  card.dataset.memory = memory.id;
+  card.tabIndex = 0;
+  card.setAttribute('role', 'button');
+  card.setAttribute('aria-label', `Trace answer path for ${memory.id}`);
+
+  const head = el('div', 'path-card-head');
+  head.append(el('span', 'path-index', String(index + 1).padStart(2, '0')));
+  head.append(el('span', `kind-tag ${memory.kind}`, memory.kind.replace('_', ' ')));
+  head.append(el('span', 'path-id', memory.path));
+  head.append(el('span', 'path-trace-btn', 'Trace'));
+  card.append(head);
+
+  const trace = el('ol', 'trace');
+  for (const node of memory.path_nodes) {
+    const step = el('li', `trace-step step-${node.type.toLowerCase()}`);
+    const marker = el('span', 'trace-marker');
+    marker.append(el('i'));
+    const copy = el('div', 'trace-copy');
+    copy.append(el('span', 'trace-type', node.type));
+    copy.append(el('code', 'trace-id', node.id));
+    copy.append(el('span', 'trace-label', node.label));
+    step.append(marker, copy);
+    trace.append(step);
+  }
+  card.append(trace);
+
+  if (memory.informed_commits.length) {
+    const commits = el('div', 'trace-commits');
+    for (const commit of memory.informed_commits) {
+      const chip = el('span', 'commit-chip');
+      chip.append(el('code', null, commit.sha.slice(0, 7)));
+      chip.append(el('span', null, commit.message));
+      chip.title = `${commit.sha} · ${commit.message}`;
+      commits.append(chip);
+    }
+    card.append(commits);
+  }
+
+  card.addEventListener('click', () => selectMemory(memory.id, { reveal: true }));
+  card.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      selectMemory(memory.id, { reveal: true });
+    }
+  });
+  return card;
+}
+
+function loadingBlock() {
+  const block = el('div', 'answer-loading');
+  block.append(el('span'), el('span'), el('span'));
+  return block;
 }
 
 /* ---------- selection ---------- */
 
-function selectMemory(id) {
-  state.selectedMemory = state.selectedMemory === id ? null : id;
-  state.selectedCheckpoint = null;
-  state.selectedNode = state.selectedMemory;
+function selectMemory(id, options = {}) {
+  const memory = state.memories.find((item) => item.id === id);
+  state.selectedMemory = id;
+  state.selectedCheckpoint = memory?.checkpoint.id || null;
+  state.selectedNode = id;
   renderSessions();
   renderMemories();
-  applyGraphSelection();
-  if (state.selectedMemory) {
-    requestAnimationFrame(() => {
-      const row = els.memoryList.querySelector(`.memory[data-id="${cssEscape(id)}"]`);
-      row?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    });
-  }
+  renderMiniGraph();
+  applyPathSelection();
+  if (options.reveal) revealFocusedMemory();
 }
 
 function selectCheckpoint(id) {
-  state.selectedCheckpoint = state.selectedCheckpoint === id ? null : id;
+  const memory = visibleMemories().find((item) => item.checkpoint.id === id) ||
+    state.memories.find((item) => item.checkpoint.id === id);
+  if (memory) {
+    selectMemory(memory.id, { reveal: true });
+    return;
+  }
+  state.selectedCheckpoint = id;
   state.selectedMemory = null;
-  state.selectedNode = state.selectedCheckpoint;
+  state.selectedNode = id;
   renderSessions();
   renderMemories();
-  applyGraphSelection();
-  if (state.selectedCheckpoint) {
-    requestAnimationFrame(() => {
-      const row = els.memoryList.querySelector('.memory.focused');
-      row?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    });
+  renderMiniGraph();
+  applyPathSelection();
+}
+
+function selectSession(id) {
+  const memory = visibleMemories().find((item) => item.session.id === id) ||
+    state.memories.find((item) => item.session.id === id);
+  if (memory) selectMemory(memory.id, { reveal: true });
+}
+
+function applyPathSelection() {
+  for (const card of $$('.path-card', els.answer)) {
+    card.classList.toggle('selected', card.dataset.memory === state.selectedMemory);
   }
 }
 
-function selectNode(id) {
-  state.selectedNode = state.selectedNode === id ? null : id;
-  state.selectedMemory = null;
-  state.selectedCheckpoint = null;
-  renderSessions();
-  renderMemories();
-  applyGraphSelection();
+function revealFocusedMemory() {
+  requestAnimationFrame(() => {
+    const row = els.memoryList.querySelector(`.memory[data-id="${cssEscape(state.selectedMemory || '')}"]`);
+    if (!row) return;
+    const listRect = els.memoryList.getBoundingClientRect();
+    const rowRect = row.getBoundingClientRect();
+    if (rowRect.top < listRect.top || rowRect.bottom > listRect.bottom) {
+      row.scrollIntoView({ block: 'nearest' });
+    }
+  });
 }
 
-function applyGraphSelection() {
-  const focus = focusSet();
-  const visible = new Set(visibleMemories().map((memory) => memory.id));
-  const hiddenMemories = new Set(
-    state.memories.filter((memory) => !visible.has(memory.id)).map((memory) => memory.id)
+function focusMemory() {
+  const id = state.selectedMemory || state.answer?.used?.[0]?.id;
+  if (id) {
+    const memory = state.memories.find((item) => item.id === id);
+    if (memory) return memory;
+  }
+  return visibleMemories()[0] || state.memories[0] || null;
+}
+
+/* ---------- selected-path map ---------- */
+
+function renderMiniGraph() {
+  els.graph.replaceChildren();
+  const memory = focusMemory();
+
+  if (!memory) {
+    els.graphEmpty.hidden = false;
+    els.graphEmpty.textContent = 'No memory selected. Ask a question or switch a memory on.';
+    els.graphHint.textContent = 'no memory selected';
+    renderLegend(els.legend, legendItems({ skills: false }));
+    return;
+  }
+
+  els.graphEmpty.hidden = true;
+  els.graphHint.textContent = `${memory.id} · ${memory.kind} · ${memory.active ? 'on' : 'off'}`;
+
+  const width = 900;
+  const height = 260;
+  els.graph.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  els.graph.setAttribute('aria-label', `Path for ${memory.id}: checkpoint ${memory.checkpoint.id}, session ${memory.session.id}, agent ${memory.agent.id}`);
+
+  const nodes = [];
+  const edges = [];
+  const point = (id, x, y, extra = {}) => ({ id, x, y, ...extra });
+
+  const sessionPoint = point(memory.session.id, 90, 138);
+  const checkpointPoint = point(memory.checkpoint.id, 292, 138);
+  const memoryPoint = point(memory.id, 500, 138);
+  const agentPoint = point(memory.agent.id, 730, 138);
+  const positions = new Map([
+    [sessionPoint.id, sessionPoint],
+    [checkpointPoint.id, checkpointPoint],
+    [memoryPoint.id, memoryPoint],
+    [agentPoint.id, agentPoint],
+  ]);
+
+  const memoryNode = {
+    id: memory.id,
+    label: 'Memory',
+    kind: memory.kind,
+    text: memory.text,
+    active: memory.active,
+  };
+  const sessionNode = {
+    id: memory.session.id,
+    label: 'Session',
+    kind: 'session',
+    text: memory.session.title,
+  };
+  const checkpointNode = {
+    id: memory.checkpoint.id,
+    label: 'Checkpoint',
+    kind: 'checkpoint',
+    text: memory.checkpoint.summary,
+  };
+  const agentNode = {
+    id: memory.agent.id,
+    label: 'Agent',
+    kind: 'agent',
+    text: memory.agent.name,
+  };
+  nodes.push(sessionNode, checkpointNode, memoryNode, agentNode);
+
+  edges.push(
+    { source: memory.session.id, target: memory.checkpoint.id, type: 'HAS' },
+    { source: memory.id, target: memory.checkpoint.id, type: 'FROM' },
+    { source: memory.session.id, target: memory.agent.id, type: 'RUN_BY' },
+    { source: memory.id, target: memory.agent.id, type: 'SCOPED_TO' }
   );
 
-  for (const group of $$('.node', els.graph)) {
-    const id = group.dataset.id;
-    const isMemory = group.dataset.label === 'Memory';
-    const dimmed = (focus && !focus.has(id)) || (isMemory && !visible.has(id));
-    group.classList.toggle('dim', Boolean(dimmed));
-    group.classList.toggle('selected', id === state.selectedMemory || id === state.selectedCheckpoint);
+  const commitNodes = memory.informed_commits.map((commit, index, all) => {
+    const x = 500 + (index - (all.length - 1) / 2) * 104;
+    positions.set(commit.sha, point(commit.sha, x, 42));
+    edges.push({ source: memory.id, target: commit.sha, type: 'INFORMED' });
+    return { id: commit.sha, label: 'Commit', kind: 'commit', text: commit.message };
+  });
+  nodes.push(...commitNodes);
+
+  const edgeLayer = svgEl('g', { class: 'edges' });
+  for (const edge of edges) {
+    const source = positions.get(edge.source);
+    const target = positions.get(edge.target);
+    if (!source || !target) continue;
+    edgeLayer.append(svgEl('line', {
+      class: `edge${edge.type === 'INFORMED' ? ' informed' : ''}`,
+      x1: source.x,
+      y1: source.y,
+      x2: target.x,
+      y2: target.y,
+    }));
   }
 
-  for (const edge of $$('.edge', els.graph)) {
-    const inFocus = focus && focus.has(edge.dataset.source) && focus.has(edge.dataset.target);
-    const hidden = hiddenMemories.has(edge.dataset.source) || hiddenMemories.has(edge.dataset.target);
-    edge.classList.toggle('hot', Boolean(inFocus));
-    edge.classList.toggle('dim', Boolean((focus && !inFocus) || hidden));
+  const nodeLayer = svgEl('g', { class: 'nodes' });
+  for (const node of nodes) {
+    const at = positions.get(node.id);
+    if (!at) continue;
+    nodeLayer.append(
+      miniNode(node, at, {
+        selected: node.id === state.selectedMemory || node.id === state.selectedCheckpoint,
+        onSelect: () => {
+          if (node.label === 'Memory') selectMemory(node.id, { reveal: true });
+          else if (node.label === 'Checkpoint') selectCheckpoint(node.id);
+          else if (node.label === 'Session') selectSession(node.id);
+        },
+        onHover: () => {
+          els.graphHint.textContent = `${node.label} · ${truncate(node.text || node.id, 58)}`;
+        },
+        onLeave: () => {
+          els.graphHint.textContent = `${memory.id} · ${memory.kind} · ${memory.active ? 'on' : 'off'}`;
+        },
+      })
+    );
   }
 
-  if (state.selectedMemory) {
-    const memory = state.memories.find((item) => item.id === state.selectedMemory);
-    els.graphHint.textContent = memory ? `${memory.id} · ${memory.kind}` : 'click a node to trace it';
-  } else if (state.selectedCheckpoint) {
-    const checkpoint = state.sessions.flatMap((session) => session.checkpoints || [])
-      .find((item) => item.id === state.selectedCheckpoint);
-    els.graphHint.textContent = checkpoint ? `${checkpoint.id} · ${checkpoint.summary}` : 'click a node to trace it';
-  } else if (state.selectedNode) {
-    const node = state.graph.nodes.find((item) => item.id === state.selectedNode);
-    els.graphHint.textContent = node ? `${node.label} · ${truncate(node.text || node.id, 36)}` : 'click a node to trace it';
+  els.graph.append(edgeLayer, nodeLayer);
+  renderLegend(els.legend, legendItems({ skills: false }));
+}
+
+function miniNode(node, at, options) {
+  const radius = nodeShapeRadius(node);
+  const group = svgEl('g', {
+    class: `node kind-${node.kind}${node.label === 'Memory' ? ' memory' : ''}${node.label === 'Memory' && !node.active ? ' inactive' : ''}${options.selected ? ' selected' : ''}`,
+    transform: `translate(${at.x}, ${at.y})`,
+    tabindex: '0',
+    role: 'button',
+  });
+
+  group.append(makeShape(node));
+  const label = svgEl('text', {
+    class: 'label',
+    y: radius + 14,
+  });
+  label.textContent = truncate(node.label === 'Commit' ? node.id.slice(0, 7) : node.id, 18);
+  group.append(label);
+
+  const title = svgEl('title');
+  title.textContent = `${node.label} · ${node.id}\n${node.text || ''}`;
+  group.append(title);
+
+  group.addEventListener('click', (event) => {
+    event.stopPropagation();
+    options.onSelect();
+  });
+  group.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      options.onSelect();
+    }
+  });
+  group.addEventListener('mouseenter', options.onHover);
+  group.addEventListener('mouseleave', options.onLeave);
+  group.addEventListener('focus', options.onHover);
+  group.addEventListener('blur', options.onLeave);
+  return group;
+}
+
+/* ---------- full graph ---------- */
+
+function openFullGraph() {
+  els.fullGraphModal.hidden = false;
+  const active = state.memories.filter((memory) => memory.active).length;
+  els.fullGraphHint.textContent = `${state.memories.length} memories · ${active} active · ${state.sessions.length} sessions`;
+  renderFullGraph();
+  requestAnimationFrame(() => els.closeFullGraph.focus());
+}
+
+function closeFullGraph() {
+  els.fullGraphModal.hidden = true;
+  els.fullGraphBtn.focus();
+}
+
+function renderFullGraph() {
+  els.fullGraph.replaceChildren();
+  const nodes = state.graph.nodes;
+  if (!nodes.length) return;
+
+  const width = 1200;
+  const height = 720;
+  els.fullGraph.setAttribute('viewBox', `0 0 ${width} ${height}`);
+
+  const positions = layoutFullGraph(nodes, width, height);
+  const edgeLayer = svgEl('g', { class: 'edges' });
+  const nodeLayer = svgEl('g', { class: 'nodes' });
+  const headerLayer = svgEl('g', { class: 'headers' });
+  for (const column of Object.values(FULL_GRAPH_COLUMNS)) {
+    const header = svgEl('text', {
+      class: 'col-label',
+      x: column.x * width,
+      y: 18,
+    });
+    header.textContent = column.title;
+    headerLayer.append(header);
+  }
+  const adjacency = new Map(nodes.map((node) => [node.id, new Set()]));
+  const edgeEls = [];
+
+  for (const edge of state.graph.edges) {
+    const source = positions.get(edge.source);
+    const target = positions.get(edge.target);
+    if (!source || !target) continue;
+    const line = svgEl('line', {
+      class: `edge${edge.type === 'INFORMED' ? ' informed' : ''}`,
+      x1: source.x,
+      y1: source.y,
+      x2: target.x,
+      y2: target.y,
+    });
+    edgeLayer.append(line);
+    edgeEls.push({ edge, line });
+    adjacency.get(edge.source)?.add(edge.target);
+    adjacency.get(edge.target)?.add(edge.source);
+  }
+
+  for (const node of nodes) {
+    const at = positions.get(node.id);
+    if (!at) continue;
+    const group = fullNode(node, at, {
+      selected: node.id === state.selectedNode,
+      onEnter: () => {
+        inspectNode(node);
+        highlightFullNode(node.id, adjacency, edgeEls);
+      },
+      onLeave: () => clearFullHighlight(edgeEls),
+      onSelect: () => {
+        inspectNode(node);
+        if (node.label === 'Memory') {
+          selectMemory(node.id, { reveal: true });
+          closeFullGraph();
+          return;
+        }
+        state.selectedNode = node.id;
+        for (const other of $$('.node', els.fullGraph)) {
+          other.classList.toggle('selected', other.dataset.id === node.id);
+        }
+      },
+    });
+    nodeLayer.append(group);
+  }
+
+  els.fullGraph.append(edgeLayer, nodeLayer, headerLayer);
+  renderLegend(els.fullLegend, legendItems({ files: true }));
+}
+
+function layoutFullGraph(nodes, width, height) {
+  const groups = new Map();
+  for (const node of nodes) {
+    if (!groups.has(node.label)) groups.set(node.label, []);
+    groups.get(node.label).push(node);
+  }
+
+  const positions = new Map();
+  for (const [label, group] of groups) {
+    const column = FULL_GRAPH_COLUMNS[label] || { x: 0.5, top: 0.12, bottom: 0.88 };
+    group.sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    group.forEach((node, index) => {
+      const y = group.length === 1
+        ? ((column.top + column.bottom) / 2) * height
+        : (column.top + (index * (column.bottom - column.top)) / (group.length - 1)) * height;
+      positions.set(node.id, { x: column.x * width, y });
+    });
+  }
+  return positions;
+}
+
+function fullNode(node, at, options) {
+  const radius = nodeShapeRadius(node);
+  const group = svgEl('g', {
+    class: `node kind-${node.kind}${node.label === 'Memory' ? ' memory' : ''}${node.label === 'Memory' && !node.active ? ' inactive' : ''}${options.selected ? ' selected' : ''}`,
+    transform: `translate(${at.x}, ${at.y})`,
+    tabindex: '0',
+    role: 'button',
+  });
+  group.dataset.id = node.id;
+
+  group.append(makeShape(node));
+
+  if (node.label === 'Memory') {
+    const text = svgEl('text', { class: 'label side', x: radius + 9, y: 4 });
+    text.textContent = truncate(node.text, 28);
+    group.append(text);
   } else {
-    els.graphHint.textContent = 'click a node to trace it';
+    const text = svgEl('text', { class: 'label', y: radius + 13 });
+    if (node.label === 'Session') text.textContent = truncate(node.text || node.id, 22);
+    else if (node.label === 'Agent') text.textContent = truncate(node.text || node.id, 18);
+    else if (node.label === 'Skill') text.textContent = truncate(node.text || node.id, 18);
+    else if (node.label === 'Checkpoint') text.textContent = node.id;
+    else if (node.label === 'Commit') text.textContent = String(node.id).slice(0, 7);
+    else if (node.label === 'File') text.textContent = truncate(String(node.id).split(/[\\/]/).pop(), 20);
+    else text.textContent = truncate(node.text || node.id, 20);
+    group.append(text);
+  }
+
+  const title = svgEl('title');
+  title.textContent = `${node.label} · ${node.id}\n${node.text || ''}`;
+  group.append(title);
+
+  group.addEventListener('mouseenter', options.onEnter);
+  group.addEventListener('mouseleave', options.onLeave);
+  group.addEventListener('focus', options.onEnter);
+  group.addEventListener('blur', options.onLeave);
+  group.addEventListener('click', (event) => {
+    event.stopPropagation();
+    options.onSelect();
+  });
+  group.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      options.onSelect();
+    }
+  });
+  return group;
+}
+
+function highlightFullNode(id, adjacency, edgeEls) {
+  const neighbors = adjacency.get(id) || new Set();
+  for (const group of $$('.node', els.fullGraph)) {
+    const nodeId = group.dataset.id;
+    group.classList.toggle('dim', nodeId !== id && !neighbors.has(nodeId));
+  }
+  for (const { edge, line } of edgeEls) {
+    line.classList.toggle('hot', edge.source === id || edge.target === id);
+    line.classList.toggle('dim', edge.source !== id && edge.target !== id);
   }
 }
 
-function focusSet() {
-  if (!state.selectedNode) return null;
-  const start = state.graph.nodes.find((node) => node.id === state.selectedNode);
-  if (!start) return null;
-  const depth = start.label === 'Memory' ? 1 : 2;
-  const set = new Set([start.id]);
+function clearFullHighlight(edgeEls) {
+  for (const group of $$('.node', els.fullGraph)) group.classList.remove('dim');
+  for (const { line } of edgeEls) line.classList.remove('hot', 'dim');
+}
 
-  for (let step = 0; step < depth; step += 1) {
-    const add = [];
-    for (const edge of state.graph.edges) {
-      if (!FOCUS_EDGE_TYPES.has(edge.type)) continue;
-      if (set.has(edge.source) && !set.has(edge.target)) add.push(edge.target);
-      if (set.has(edge.target) && !set.has(edge.source)) add.push(edge.source);
-    }
-    for (const id of add) set.add(id);
-  }
-
-  if (start.label === 'Memory') {
-    for (const node of state.graph.nodes) {
-      if (node.label === 'Memory' && node.id !== start.id) set.delete(node.id);
-    }
-  }
-
-  for (const edge of state.graph.edges) {
-    if (edge.type === 'USED_SKILL' && set.has(edge.source)) set.add(edge.target);
-    if (edge.type === 'CHANGED' && set.has(edge.source)) set.add(edge.target);
-  }
-  return set;
+function inspectNode(node) {
+  els.fullGraphDetail.replaceChildren();
+  els.fullGraphDetail.append(el('strong', null, `${node.label} ${node.id}`));
+  const suffix = node.label === 'Memory' && !node.active ? ' (off)' : '';
+  els.fullGraphDetail.append(
+    document.createTextNode(` — ${truncate(node.text || '', 150)}${suffix}`)
+  );
 }
 
 /* ---------- toggles, reset, undo ---------- */
@@ -717,6 +1035,7 @@ async function undoReset() {
 /* ---------- compare ---------- */
 
 function openCompare() {
+  els.fullGraphModal.hidden = true;
   els.compareQuestion.value = state.question;
   populateCompareMemories();
   els.compareModal.hidden = false;
@@ -754,6 +1073,7 @@ async function runCompare() {
     column.append(header, el('p', 'answer-placeholder', 'Comparing…'));
   }
   if (!question) return;
+
   try {
     const data = await api('/api/compare', {
       method: 'POST',
@@ -778,11 +1098,30 @@ function renderCompareColumn(column, kicker, data, all) {
   column.append(header);
 
   const body = el('div', 'compare-body');
-  renderAnswer(data, body);
-  column.append(body);
+  const meta = el('div', 'answer-meta');
+  meta.append(el(
+    'span',
+    `used-count${data.used_count === 0 ? ' zero' : ''}${data.conflict ? ' conflict' : ''}`,
+    data.used_count === 0 ? 'No memory used' : `Used ${data.used_count}`
+  ));
+  if (data.conflict) meta.append(el('span', 'conflict-chip', 'Conflict'));
+  body.append(meta);
 
-  const different = data.answer !== all.full.answer;
-  column.classList.toggle('diff', different);
+  body.append(el('p', 'answer-text', data.answer));
+
+  if (data.used.length) {
+    const paths = el('ul', 'paths');
+    for (const memory of data.used) {
+      const item = el('li', 'path');
+      item.append(el('span', 'path-text', memory.path));
+      item.append(el('span', 'path-note', memory.checkpoint.summary));
+      paths.append(item);
+    }
+    body.append(paths);
+  }
+
+  column.append(body);
+  column.classList.toggle('diff', data.answer !== all.full.answer);
 }
 
 /* ---------- data helpers ---------- */
@@ -836,147 +1175,6 @@ function populateSkills() {
   }
 }
 
-/* ---------- layout ---------- */
-
-function ensureLayout(width = 900, height = 620) {
-  const key = `${width}x${height}|` + state.graph.nodes.map((node) => node.id).sort().join('|');
-  if (key !== state.layoutKey) {
-    state.layout = computeLayout(state.graph.nodes, state.graph.edges, width, height);
-    state.layoutKey = key;
-  }
-}
-
-function computeLayout(nodes, edges, width, height) {
-  const pad = 40;
-  const random = lcg(0x5eed1234);
-
-  // Seed one column per label so the graph reads left-to-right:
-  // session -> checkpoint -> memory, with commits/files on the right.
-  const columns = {
-    Session: [0.10, 0.18, 0.72],
-    Checkpoint: [0.29, 0.12, 0.88],
-    Memory: [0.66, 0.12, 0.88],
-    Commit: [0.92, 0.15, 0.80],
-    File: [0.975, 0.20, 0.85],
-    Skill: [0.18, 0.86, 0.95],
-    Agent: [0.52, 0.07, 0.13],
-  };
-  const groups = new Map();
-  for (const node of nodes) {
-    if (!groups.has(node.label)) groups.set(node.label, []);
-    groups.get(node.label).push(node);
-  }
-
-  const positions = new Map();
-  for (const [label, group] of groups) {
-    const [fx, ftop, fbottom] = columns[label] || [0.5, 0.15, 0.85];
-    const x = fx * width;
-    const top = ftop * height;
-    const bottom = fbottom * height;
-    group.sort((a, b) => String(a.id).localeCompare(String(b.id)));
-    group.forEach((node, index) => {
-      const y = group.length === 1
-        ? (top + bottom) / 2
-        : top + (index * (bottom - top)) / (group.length - 1);
-      const seedX = x + (random() - 0.5) * 14;
-      const seedY = y + (random() - 0.5) * 10;
-      positions.set(node.id, {
-        x: seedX,
-        y: seedY,
-        homeX: seedX,
-        homeY: seedY,
-        vx: 0,
-        vy: 0,
-      });
-    });
-  }
-
-  const springs = edges
-    .map((edge) => [positions.get(edge.source), positions.get(edge.target)])
-    .filter(([a, b]) => a && b);
-
-  for (let tick = 0; tick < 260; tick += 1) {
-    const points = [...positions.values()];
-    for (let i = 0; i < points.length; i += 1) {
-      for (let j = i + 1; j < points.length; j += 1) {
-        const a = points[i];
-        const b = points[j];
-        let dx = b.x - a.x;
-        let dy = b.y - a.y;
-        let distance2 = dx * dx + dy * dy;
-        if (distance2 < 1) {
-          dx = random() - 0.5;
-          dy = random() - 0.5;
-          distance2 = dx * dx + dy * dy;
-        }
-        const distance = Math.sqrt(distance2);
-        const force = Math.min(1.6, 900 / distance2);
-        const fx = (dx / distance) * force;
-        const fy = (dy / distance) * force;
-        a.vx -= fx;
-        a.vy -= fy;
-        b.vx += fx;
-        b.vy += fy;
-      }
-    }
-
-    for (const [a, b] of springs) {
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const distance = Math.hypot(dx, dy) || 1;
-      const force = (distance - 120) * 0.006;
-      const fx = (dx / distance) * force;
-      const fy = (dy / distance) * force;
-      a.vx += fx;
-      a.vy += fy;
-      b.vx -= fx;
-      b.vy -= fy;
-    }
-
-    for (const node of nodes) {
-      const point = positions.get(node.id);
-      point.vx += (point.homeX - point.x) * 0.02;
-      point.vy += (point.homeY - point.y) * 0.012;
-      point.vx *= 0.84;
-      point.vy *= 0.84;
-      point.x = Math.max(pad, Math.min(width - pad, point.x + point.vx));
-      point.y = Math.max(pad, Math.min(height - pad, point.y + point.vy));
-    }
-  }
-
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const point of positions.values()) {
-    minX = Math.min(minX, point.x);
-    minY = Math.min(minY, point.y);
-    maxX = Math.max(maxX, point.x);
-    maxY = Math.max(maxY, point.y);
-  }
-  const scale = Math.min(
-    (width - pad * 2) / Math.max(1, maxX - minX),
-    (height - pad * 2) / Math.max(1, maxY - minY),
-    1.25
-  );
-  const layout = {};
-  for (const [id, point] of positions) {
-    layout[id] = {
-      x: pad + (point.x - minX) * scale,
-      y: pad + (point.y - minY) * scale,
-    };
-  }
-  return layout;
-}
-
-function lcg(seed) {
-  let value = seed >>> 0;
-  return () => {
-    value = (value * 1664525 + 1013904223) >>> 0;
-    return value / 4294967296;
-  };
-}
-
 /* ---------- SVG helpers ---------- */
 
 function svgEl(tag, attributes = {}) {
@@ -987,41 +1185,59 @@ function svgEl(tag, attributes = {}) {
 
 function makeShape(node) {
   if (node.label === 'Commit' || node.label === 'File') {
-    const size = node.label === 'Commit' ? 10 : 7;
+    const size = node.label === 'Commit' ? 10 : 8;
     return svgEl('rect', {
       class: 'shape',
       x: -size / 2,
       y: -size / 2,
       width: size,
       height: size,
-      rx: 1,
+      rx: 1.5,
     });
   }
   if (node.label === 'Skill') {
-    const r = 7;
+    const r = nodeShapeRadius(node);
     return svgEl('polygon', {
       class: 'shape',
       points: `0,${-r} ${r},0 0,${r} ${-r},0`,
     });
   }
-  return svgEl('circle', { class: 'shape', r: shapeRadius(node) });
+  return svgEl('circle', { class: 'shape', r: nodeShapeRadius(node) });
 }
 
-function shapeRadius(node) {
-  if (node.label === 'Memory') return node.active ? 7 : 6;
-  if (node.label === 'Session') return 10;
-  if (node.label === 'Agent') return 8;
-  if (node.label === 'Checkpoint') return 4.5;
-  return 6;
+function nodeShapeRadius(node) {
+  if (node.label === 'Memory') return node.active === false ? 6 : 8;
+  if (node.label === 'Session') return 9;
+  if (node.label === 'Agent') return 7;
+  if (node.label === 'Checkpoint') return 4;
+  if (node.label === 'Commit') return 5;
+  if (node.label === 'Skill') return 5;
+  return 4;
 }
 
-function nodeLabel(node) {
-  if (node.label === 'Checkpoint' || node.label === 'File') return '';
-  if (node.label === 'Commit' || node.label === 'Skill') return '';
-  if (node.label === 'Memory') return node.text;
-  if (node.label === 'Session') return node.text;
-  if (node.label === 'Agent') return node.text;
-  return node.text || node.id;
+function renderLegend(target, items) {
+  target.replaceChildren();
+  for (const [label, color, shape] of items) {
+    const span = el('span');
+    const dot = document.createElement('i');
+    dot.style.background = color;
+    if (shape) dot.className = shape;
+    span.append(dot, document.createTextNode(label));
+    target.append(span);
+  }
+}
+
+function legendItems(options = {}) {
+  const items = [
+    ['memory', 'var(--on)', ''],
+    ['checkpoint', 'var(--faint)', ''],
+    ['session', 'var(--link)', ''],
+    ['agent', 'var(--ink)', ''],
+    ['commit', 'var(--amber)', 'square'],
+  ];
+  if (options.skills !== false) items.push(['skill', 'var(--violet)', 'diamond']);
+  if (options.files) items.push(['file', 'var(--faint)', 'square']);
+  return items;
 }
 
 /* ---------- formatting ---------- */
@@ -1050,6 +1266,13 @@ function formatTime(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+}
+
+function formatBytes(bytes) {
+  if (!Number.isFinite(bytes)) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 function isTyping(target) {

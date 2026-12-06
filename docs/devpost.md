@@ -10,7 +10,7 @@ A coding agent's memory as a graph you can switch.
 
 ## Demo video
 
-[Memory Dial — 95-second demo](https://github.com/iahmedak/relate-neo4j-hackathon/blob/main/docs/demo.mp4) (also committed at `docs/demo.mp4`).
+[Memory Dial — 1:43 demo](https://github.com/iahmedak/relate-neo4j-hackathon/blob/main/docs/demo.mp4) (also committed at `docs/demo.mp4`).
 
 ## Inspiration
 
@@ -23,7 +23,8 @@ We wanted memory to behave like a mixing desk, not a hard drive. Every memory sh
 Memory Dial is a local graph of a coding agent's working history. It models sessions, checkpoints, memories, commits, files, skills and agents in one Relate file.
 
 - **Every memory has an on/off switch.** The node stays in the graph either way; switched-off memories are dimmed, not deleted.
-- **Answers show their paths.** Ask a question in the UI and the answer lists the active memories it used as `memory -> checkpoint -> session -> agent`.
+- **Answers show their paths first.** The answer leads with active memories as path cards, `memory -> checkpoint -> session -> agent`; click one and the map draws only that path. The full seven-column graph is one button away.
+- **The graph stays readable at every size.** The full graph has labeled columns for agents, sessions, skills, checkpoints, memories, commits and files, with all 39 node labels visible. It stacks to a single column on narrow screens instead of shrinking into a hairball.
 - **Superseded decisions stay visible.** The newer decision is linked with `SUPERSEDES`. Turn both on and the answer reports the conflict instead of hiding it.
 - **Reset is non-destructive.** Reset all switches every memory off and writes an `Event` node. Nothing is deleted. The Undo banner restores the previous active set, and the reset-recover query counts the memories that still exist.
 - **Compare three context sets.** Fresh (nothing on), the best-matching memory on, and the full set run side by side with their answers and paths. The store is not modified.
@@ -36,7 +37,7 @@ The fixture is small and inspectable: 3 sessions, 9 checkpoints, 9 memories (8 a
 
 Relate runs embedded through the `relate-db` Python package, in **single-file** mode. The persistent store is `data/memory-dial.rl`, about 60 KB, committed to the repo.
 
-The UI is a stdlib Python HTTP server plus vanilla HTML/CSS/JS. There is no Node build and no external assets. The graph layout is a seeded force simulation, so the same store always draws the same picture. Every request opens and closes its own Relate connection, which keeps the file portable and avoids a long-held writer lock.
+The UI is a stdlib Python HTTP server plus vanilla HTML/CSS/JS. There is no Node build and no external assets. The center of the page is the answer path; the map below shows only the selected memory's provenance, and the full graph opens in a modal on a fixed seven-column layout. The same store always draws the same picture, and all 39 labels fit without overlap. Every request opens and closes its own Relate connection, which keeps the file portable and avoids a long-held writer lock.
 
 The five Cypher queries are checked-in files:
 
@@ -107,7 +108,7 @@ Repo: <https://github.com/iahmedak/relate-neo4j-hackathon>
 - [x] Topic `relate` added (plus `relate-neo4j-hackathon`)
 - [x] Persistent store committed: `data/memory-dial.rl`
 - [x] Working code: 15 tests, 18-check verifier, MCP stdio smoke test
-- [x] Demo video committed: `docs/demo.mp4` (95 seconds)
+- [x] Demo video committed: `docs/demo.mp4` (1 minute 43 seconds)
 - [x] README states the Relate mode (single file) and why
 - [ ] Log in at <https://relate.devpost.com/>, create the project, paste this copy, and submit before **Dec 11, 2026, 6:00 PM PST** (Dec 12, 7:30 AM GMT+5:30).
 

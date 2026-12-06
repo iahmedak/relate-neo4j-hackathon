@@ -40,20 +40,22 @@ BASE = f"http://127.0.0.1:{PORT}"
 
 SCENES = [
     {
-        "caption": "A coding agent's memory as a graph you can switch.",
+        "caption": "A memory graph with a switch on every memory.",
         "narration": (
             "Coding agents remember everything, or nothing. This is Memory Dial: "
-            "a memory graph where every memory has a switch."
+            "a memory graph where every memory has a switch. Here is the whole graph; "
+            "the answer path is the main view."
         ),
-        "min": 6.0,
+        "min": 9.0,
     },
     {
-        "caption": "Ask a question. The answer lists the active memories and their paths.",
+        "caption": "Ask a question. The answer leads with the active memories and their paths.",
         "narration": (
-            "I ask how export pagination works. Two active memories answer, and each "
-            "one shows its path: memory, checkpoint, session, agent."
+            "I ask how export pagination works. Two active memories answer, and the answer "
+            "puts their paths first: memory, checkpoint, session, agent. The map below "
+            "traces the selected memory."
         ),
-        "min": 10.0,
+        "min": 11.0,
     },
     {
         "caption": "Switch one memory off. The node stays; the answer changes.",
@@ -113,7 +115,7 @@ CAPTION_JS = """
   if (document.getElementById('demo-caption')) return;
   const style = document.createElement('style');
   style.textContent = `
-    body { padding-bottom: 96px !important; }
+    .stage { padding-bottom: 112px !important; }
     #demo-caption {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 99999;
       padding: 18px 24px 20px; text-align: center; pointer-events: none;
@@ -153,6 +155,10 @@ CAPTION_JS = """
   window.smoothScroll = (selector) => {
     const el = document.querySelector(selector);
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+  window.stageTop = (smooth = true) => {
+    const stage = document.querySelector('.stage');
+    if (stage) stage.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'instant' });
   };
 })();
 """
@@ -381,13 +387,19 @@ def record() -> tuple[Path, list[float], list[float], list[Path]]:
                 )
                 durations.append(time.monotonic() - start)
 
-            # 1. Title
+            # 1. Title: show the full graph, then return to the answer-first view
             start = begin(0)
-            page.evaluate("window.scrollTo({top: 0, behavior: 'instant'})")
-            page.wait_for_timeout(1000)
+            page.evaluate("window.stageTop(false)")
+            page.wait_for_timeout(700)
+            page.evaluate("window.highlight('#fullGraphBtn')")
+            page.locator("#fullGraphBtn").click()
+            page.wait_for_selector("#graphModal:not([hidden]) #fullGraph .node")
+            page.wait_for_timeout(2400)
+            page.locator("#closeFullGraph").click()
+            page.wait_for_timeout(700)
             finish(0, start)
 
-            # 2. Ask
+            # 2. Ask, then trace the selected memory in the map
             start = begin(1)
             page.evaluate("window.smoothScroll('#askForm')")
             page.wait_for_timeout(700)
@@ -397,17 +409,23 @@ def record() -> tuple[Path, list[float], list[float], list[Path]]:
             page.wait_for_timeout(800)
             page.evaluate("window.smoothScroll('#answer')")
             page.wait_for_timeout(900)
+            page.evaluate("window.smoothScroll('.map-section')")
+            page.wait_for_timeout(2200)
+            page.evaluate("window.smoothScroll('#answer')")
+            page.wait_for_timeout(500)
             finish(1, start)
 
-            # 3. Switch the cursor decision off
+            # 3. Switch the cursor decision off; the selected node stays, dimmed
             start = begin(2)
             page.evaluate("window.smoothScroll('.memory[data-id=\"m-ck-2-1\"]')")
             page.wait_for_timeout(700)
             page.evaluate("window.highlight('.memory[data-id=\"m-ck-2-1\"] .switch')")
             page.locator('.memory[data-id="m-ck-2-1"] .switch').click()
             page.wait_for_timeout(800)
+            page.evaluate("window.smoothScroll('.map-section')")
+            page.wait_for_timeout(1700)
             page.evaluate("window.smoothScroll('#answer')")
-            page.wait_for_timeout(900)
+            page.wait_for_timeout(800)
             finish(2, start)
 
             # 4. Conflict: cursor on, superseded offset on, hold, then stale one off
@@ -433,7 +451,7 @@ def record() -> tuple[Path, list[float], list[float], list[Path]]:
 
             # 5. Reset and undo
             start = begin(4)
-            page.evaluate("window.scrollTo({top: 0, behavior: 'smooth'})")
+            page.evaluate("window.stageTop()")
             page.wait_for_timeout(600)
             page.evaluate("window.highlight('#resetBtn')")
             page.locator("#resetBtn").click()
@@ -443,7 +461,7 @@ def record() -> tuple[Path, list[float], list[float], list[Path]]:
             page.wait_for_timeout(1800)
             page.evaluate("window.smoothScroll('#answer')")
             page.wait_for_timeout(2600)
-            page.evaluate("window.scrollTo({top: 0, behavior: 'smooth'})")
+            page.evaluate("window.stageTop()")
             page.wait_for_timeout(600)
             page.evaluate("window.highlight('#undoBtn')")
             page.wait_for_timeout(800)
@@ -455,7 +473,7 @@ def record() -> tuple[Path, list[float], list[float], list[Path]]:
 
             # 6. Compare
             start = begin(5)
-            page.evaluate("window.scrollTo({top: 0, behavior: 'smooth'})")
+            page.evaluate("window.stageTop()")
             page.wait_for_timeout(500)
             page.evaluate("window.highlight('#compareBtn')")
             page.locator("#compareBtn").click()
@@ -506,7 +524,7 @@ def record() -> tuple[Path, list[float], list[float], list[Path]]:
             page.wait_for_selector("#memoryList .memory")
             page.evaluate(CAPTION_JS)
             start = begin(7)
-            page.evaluate("window.scrollTo({top: 0, behavior: 'instant'})")
+            page.evaluate("window.stageTop(false)")
             page.wait_for_timeout(1000)
             finish(7, start)
 

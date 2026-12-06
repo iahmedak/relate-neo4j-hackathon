@@ -1,57 +1,80 @@
-# Demo script (95 seconds)
+# Demo script (1 minute 43 seconds)
 
 The recorded video is [`demo.mp4`](demo.mp4). This file is the shot list and
 narration it was recorded from; `scripts/record_demo.py` automates the same flow
 with Playwright, Windows SAPI narration and ffmpeg.
 
-Record at 1440×1000 or larger. Dark theme reads better on video. Start from a
+Record at 1440x1000 or larger. Dark theme reads better on video. Start from a
 clean store (`scripts/build_store.py`) so the counter reads **8 active · 1 off**.
 
-## 0:00–0:08 — Opening
+The timings below are approximate; the recorded cut is 102.6 seconds.
 
-**Screen:** the full UI, cursor idle.
+## 0:00-0:12 — Opening: the whole graph
+
+**Screen:** the full graph modal, all seven columns visible.
+
+**Do:** open **Full graph**; hold on the map long enough to read the column
+headers and the 39 node labels. Then close it.
 
 **Say:**
-> "Coding agents remember everything, or nothing. This is Memory Dial: a memory graph where every memory has a switch."
+> "Coding agents remember everything, or nothing. This is Memory Dial: a memory graph where every memory has a switch. Here is the whole graph; the answer path is the main view."
 
-## 0:08–0:19 — The graph and the first answer
+**Point at:** `AGENT`, `SESSION`, `SKILL`, `CHECKPOINT`, `MEMORY`, `COMMIT`,
+`FILE`; the dimmed superseded memory; the `main` and `reviewer` scopes.
+
+## 0:12-0:27 — Ask, and read the paths first
 
 **Do:** click the first suggested question, "How should the export endpoint paginate large results?"
 
 **Say:**
-> "I ask how export pagination works. Two active memories answer, and each one shows its path: memory, checkpoint, session, agent."
+> "I ask how export pagination works. Two active memories answer, and the answer puts their paths first: memory, checkpoint, session, agent. The map below traces the selected memory."
 
-**Point at:** `m-ck-2-1 -> ck-2 -> ses-export -> main` under the answer.
+**Point at:** the two path cards
+`m-ck-2-1 -> ck-2 -> ses-export -> main` and
+`m-ck-2-2 -> ck-2 -> ses-export -> main`; the mini map shows only the selected
+path.
 
-## 0:19–0:30 — Switch one memory off
+## 0:27-0:38 — Switch one memory off
 
-**Do:** click the **Active** switch on "Use cursor pagination…". The answer updates.
+**Do:** click the **Active** switch on "Use cursor pagination for the export endpoint; offset pagination stops when under concurrent writes." The answer updates to the 500-row cap.
 
 **Say:**
 > "Switch the cursor decision off. The node stays in the graph, dimmed, but the answer changes. Now only the 500-row cap is used, and the path proves it."
 
-## 0:30–0:45 — Superseded memory and conflict
+**Point at:** the remaining path card `m-ck-2-2`, the dimmed `m-ck-2-1` in the
+right rail, and the answer text.
 
-**Do:** switch the cursor decision back on, then switch on the off memory "Use offset pagination for the export endpoint." Hold on the answer for about five seconds. The answer turns red and reports a conflict. Then switch the offset memory back off.
+## 0:38-0:53 — Superseded memory and conflict
+
+**Do:** switch the cursor decision back on, then switch on the off memory "Use offset pagination for the export endpoint." Hold on the answer. It turns red and reports a conflict. Then switch the offset memory back off.
 
 **Say:**
 > "Switch it back on. The older offset decision was superseded, so it's off. Turn it on, and the answer doesn't pick silently: it flags the conflict and shows both paths. I'll switch the stale one back off."
 
-## 0:45–0:59 — Reset, nothing deleted, undo
+**Point at:** `m-ck-2-1 supersedes m-ck-1-1`; both path cards; the conflict
+notice above the answer.
 
-**Do:** click **Reset all memories**, confirm. The banner appears with **Undo (30s)** and the counter says 0 active. Scroll to the answer to show the no-memory result, then click **Undo**.
+## 0:53-1:08 — Reset, nothing deleted, undo
+
+**Do:** click **Reset all**, confirm. The banner appears: **"Reset 9 memories. Nothing deleted. Undo for 30s."** The counter reads 0 active and the answer has no memory path. Click **Undo**.
 
 **Say:**
 > "Reset all memories. Every switch goes off, and the answer has no memory path. But nothing is deleted: the reset is an event in the graph, and Undo restores the previous set."
 
-## 0:59–1:08 — Compare
+**Point at:** the reset banner, "Active 0 of 9", the no-memory answer, then the
+restored **8 active · 1 off** counter.
+
+## 1:08-1:18 — Compare
 
 **Do:** click **Compare**. The modal shows Fresh / One memory / Full set. The one-memory column defaults to the best match for the question.
 
 **Say:**
 > "Compare runs the same question against no memory, one memory, and the full set, side by side. The store is not modified."
 
-## 1:08–1:23 — MCP closes the loop
+**Point at:** the question-aware default (`m-ck-2-2` for the pagination
+question), the three answers, and their paths.
+
+## 1:18-1:33 — MCP closes the loop
 
 **Do:** switch off the import error note in the UI ("The nightly import failed because timestamps were parsed as local time"), then switch to a terminal and run:
 
@@ -59,14 +82,17 @@ clean store (`scripts/build_store.py`) so the counter reads **8 active · 1 off*
 .venv\Scripts\python.exe scripts\mcp_smoke.py --question "Why did the nightly import fail?"
 ```
 
-The server returns 6 active memories for `main` (not 7), and the answer uses only the retry decision.
+The server returns **6 active memories for `main`** and the answer uses only the retry decision.
 
 **Say:**
 > "Here is the same store through MCP. I switch off the import error note. The server now returns six active memories for main, and the nightly-import answer only has the retry decision. Inactive memories never reach the agent."
 
-## 1:23–1:35 — Close
+**Point at:** `active for main: 6`, the six listed paths, and `used: 1` with only
+the retry memory.
 
-**Screen:** the UI, back at the top.
+## 1:33-1:43 — Close
+
+**Screen:** the UI, back at the top, full graph closed.
 
 **Say:**
 > "Relate keeps the graph in one file. The UI and the MCP server open it per request. Memory Dial: context you can switch."
@@ -85,5 +111,6 @@ The server returns 6 active memories for `main` (not 7), and the answer uses onl
 - [ ] `python -m pytest -q` passes.
 - [ ] `python scripts/verify.py` passes.
 - [ ] UI open at 127.0.0.1:8765, no console errors.
+- [ ] Full graph opens and all 39 labels are readable at the recording size.
 - [ ] Terminal font large enough to read the MCP output.
 - [ ] Notifications off; browser zoom 100%.

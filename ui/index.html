@@ -11,7 +11,7 @@
   <header class="topbar">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true"></span>
-      <div>
+      <div class="brand-copy">
         <h1>Memory Dial</h1>
         <p class="tagline">A coding agent's memory, switched</p>
       </div>
@@ -20,7 +20,7 @@
       <span id="status" class="status-chip" aria-live="polite">Loading…</span>
       <button id="themeBtn" class="btn ghost" type="button" aria-label="Toggle dark mode">Dark</button>
       <button id="compareBtn" class="btn" type="button">Compare</button>
-      <button id="resetBtn" class="btn danger" type="button">Reset all memories</button>
+      <button id="resetBtn" class="btn danger" type="button">Reset all</button>
     </div>
   </header>
 
@@ -32,11 +32,14 @@
     <button id="undoBtn" class="btn small" type="button">Undo</button>
   </div>
 
-  <main class="layout">
-    <section class="panel sessions" aria-labelledby="sessionsTitle">
-      <div class="panel-head">
-        <h2 id="sessionsTitle">Sessions</h2>
-        <span class="hint">checkpoints</span>
+  <main class="workspace">
+    <aside class="rail rail-left" aria-labelledby="sessionsTitle">
+      <div class="rail-head">
+        <div>
+          <p class="eyebrow">History</p>
+          <h2 id="sessionsTitle">Sessions</h2>
+        </div>
+        <span id="sessionCount" class="count"></span>
       </div>
       <div id="sessionList" class="session-list">
         <div class="skeleton-line"></div>
@@ -47,24 +50,53 @@
         <summary>Event log <span id="eventCount" class="hint"></span></summary>
         <ul id="eventList" class="event-list"></ul>
       </details>
+    </aside>
+
+    <section class="stage" aria-label="Memory Dial workspace">
+      <section class="ask-stage" aria-labelledby="askTitle">
+        <p class="eyebrow">Ask the memory</p>
+        <h2 id="askTitle">What should the agent remember?</h2>
+        <form id="askForm" class="ask-form">
+          <input id="question" name="question" autocomplete="off" spellcheck="false"
+                 placeholder="Ask about a decision, fact or error…">
+          <button class="btn primary" type="submit">Ask</button>
+        </form>
+        <div id="suggestions" class="suggestions"></div>
+      </section>
+
+      <section id="answer" class="answer-hero" aria-live="polite">
+        <div class="answer-placeholder-block">
+          <p class="answer-placeholder">Ask a question. The answer appears here with the memory paths it used.</p>
+        </div>
+      </section>
+
+      <section class="map-section" aria-labelledby="mapTitle">
+        <div class="map-head">
+          <div>
+            <p class="eyebrow">Provenance map</p>
+            <h2 id="mapTitle">Selected path</h2>
+          </div>
+          <div class="map-actions">
+            <span id="graphHint" class="hint">loading…</span>
+            <button id="fullGraphBtn" class="btn small" type="button">Full graph</button>
+          </div>
+        </div>
+        <div class="graph-wrap">
+          <svg id="graph" viewBox="0 0 900 260" role="img"
+               aria-label="Selected memory and its provenance path"></svg>
+          <div id="graphEmpty" class="graph-empty">Loading graph…</div>
+        </div>
+        <div class="legend" id="legend"></div>
+      </section>
     </section>
 
-    <section class="panel graph-panel" aria-labelledby="graphTitle">
-      <div class="panel-head">
-        <h2 id="graphTitle">Graph</h2>
-        <span class="hint" id="graphHint">click a node to trace it</span>
-      </div>
-      <div class="graph-wrap">
-        <svg id="graph" viewBox="0 0 900 620" role="img" aria-label="Memory graph: sessions, checkpoints, memories, commits, files, skills and agents"></svg>
-        <div id="graphEmpty" class="graph-empty">Loading graph…</div>
-      </div>
-      <div class="legend" id="legend"></div>
-    </section>
-
-    <section class="panel memories" aria-labelledby="memoriesTitle">
-      <div class="panel-head">
-        <h2 id="memoriesTitle">Memories</h2>
-        <span class="hint" id="memoryCount"></span>
+    <aside class="rail rail-right" aria-labelledby="memoriesTitle">
+      <div class="rail-head">
+        <div>
+          <p class="eyebrow">Memory</p>
+          <h2 id="memoriesTitle">Switches</h2>
+        </div>
+        <span id="memoryCount" class="count"></span>
       </div>
       <div class="filters">
         <label>Agent
@@ -82,32 +114,36 @@
         <div class="skeleton-row"></div>
         <div class="skeleton-row"></div>
         <div class="skeleton-row"></div>
-        <div class="skeleton-row"></div>
       </div>
-    </section>
-
-    <section class="panel ask-panel" aria-labelledby="askTitle">
-      <form id="askForm" class="ask-form">
-        <label id="askTitle" for="question">Ask</label>
-        <div class="ask-row">
-          <input id="question" name="question" autocomplete="off" spellcheck="false"
-                 placeholder="Ask about a decision, fact or error…">
-          <button class="btn primary" type="submit">Ask</button>
-        </div>
-        <div id="suggestions" class="suggestions"></div>
-      </form>
-      <div id="answer" class="answer" aria-live="polite">
-        <p class="answer-placeholder">The answer appears here, with the active memory paths it used.</p>
-      </div>
-    </section>
+    </aside>
   </main>
+
+  <div id="graphModal" class="modal graph-modal" hidden>
+    <div class="modal-card graph-modal-card" role="dialog" aria-modal="true" aria-labelledby="fullGraphTitle">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow">Full graph</p>
+          <h2 id="fullGraphTitle">All memories and provenance</h2>
+          <p class="hint"><span id="fullGraphHint"></span> · Click a memory to trace it.</p>
+        </div>
+        <button id="closeFullGraph" class="icon-btn" type="button" aria-label="Close full graph">×</button>
+      </div>
+      <div class="graph-wrap full-graph-wrap">
+        <svg id="fullGraph" viewBox="0 0 1200 720" role="img"
+             aria-label="Full memory graph: sessions, checkpoints, memories, commits, files, skills and agents"></svg>
+      </div>
+      <div id="fullGraphDetail" class="graph-detail">Hover or click a node to inspect it.</div>
+      <div id="fullLegend" class="legend"></div>
+    </div>
+  </div>
 
   <div id="compareModal" class="modal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="compareTitle">
       <div class="modal-head">
         <div>
-          <h2 id="compareTitle">Compare answers</h2>
-          <p class="hint">Three temporary active sets. The store is not changed.</p>
+          <p class="eyebrow">Compare</p>
+          <h2 id="compareTitle">Same question, three active sets</h2>
+          <p class="hint">Fresh, one memory, and the full set. The store is not changed.</p>
         </div>
         <button id="closeCompare" class="icon-btn" type="button" aria-label="Close compare">×</button>
       </div>
