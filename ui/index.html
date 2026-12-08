@@ -39,12 +39,31 @@
     <button id="undoBtn" class="btn small" type="button">Undo</button>
   </div>
 
-  <main class="workspace">
+  <div class="shell">
+    <nav class="ribbon" aria-label="Palace tools">
+      <button class="ribbon-btn" id="ribbonVault" type="button" title="Vault explorer" aria-label="Show vault explorer">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+      </button>
+      <button class="ribbon-btn" id="ribbonAsk" type="button" title="Ask the memory" aria-label="Ask the memory">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20.5 20.5 16 16"/></svg>
+      </button>
+      <button class="ribbon-btn" id="ribbonGraph" type="button" title="Full graph view" aria-label="Open full graph view">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.4"/><circle cx="18" cy="8" r="2.4"/><circle cx="9" cy="18" r="2.4"/><circle cx="18" cy="17" r="2.4"/><path d="M8.2 6.4 15.7 7.7M7 8.3l1.3 7.2M16.9 10.3l.7 4.2M11.4 17.7l4.1-.5"/></svg>
+      </button>
+      <button class="ribbon-btn" id="ribbonCompare" type="button" title="Compare active sets" aria-label="Compare active sets">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="7" height="14" rx="1.5"/><rect x="13.5" y="5" width="7" height="14" rx="1.5"/></svg>
+      </button>
+      <button class="ribbon-btn" id="ribbonEvents" type="button" title="Event log" aria-label="Show event log">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6H20M9.5 12H20M9.5 18H20"/><circle cx="4.5" cy="6" r="1.1"/><circle cx="4.5" cy="12" r="1.1"/><circle cx="4.5" cy="18" r="1.1"/></svg>
+      </button>
+    </nav>
+    <main class="workspace">
     <aside class="rail rail-left" aria-labelledby="sessionsTitle">
       <div class="rail-head">
         <div>
-          <p class="eyebrow">History</p>
-          <h2 id="sessionsTitle">Sessions</h2>
+          <p class="eyebrow">Memory Palace</p>
+          <h2 id="sessionsTitle">Vault</h2>
+          <p class="rail-sub">Session wings · checkpoint rooms · memory notes</p>
         </div>
         <span id="sessionCount" class="count"></span>
       </div>
@@ -60,6 +79,16 @@
     </aside>
 
     <section class="stage" aria-label="Memory Dial workspace">
+      <section id="notePane" class="note-pane" aria-label="Memory note">
+        <div class="note-tabs">
+          <span class="note-tab active">Note</span>
+          <span id="notePath" class="note-path">memory-palace</span>
+        </div>
+        <div id="noteBody" class="note-body">
+          <p class="answer-placeholder">Loading the palace…</p>
+        </div>
+      </section>
+
       <section class="ask-stage" aria-labelledby="askTitle">
         <p class="eyebrow">Ask the memory</p>
         <h2 id="askTitle">What should the agent remember?</h2>
@@ -101,11 +130,13 @@
     <aside class="rail rail-right" aria-labelledby="memoriesTitle">
       <div class="rail-head">
         <div>
-          <p class="eyebrow">Memory</p>
-          <h2 id="memoriesTitle">Switches</h2>
+          <p class="eyebrow">Inspector</p>
+          <h2 id="memoriesTitle">Notes &amp; switches</h2>
         </div>
         <span id="memoryCount" class="count"></span>
       </div>
+      <input id="memorySearch" class="memory-search" type="search" autocomplete="off" spellcheck="false"
+             placeholder="Search notes, checkpoints, skills…" aria-label="Search memories">
       <div class="filters">
         <label>Agent
           <select id="agentFilter">
@@ -124,7 +155,13 @@
         <div class="skeleton-row"></div>
       </div>
     </aside>
-  </main>
+    </main>
+  </div>
+
+  <footer class="statusbar">
+    <span id="statusbarLeft" class="statusbar-left">Memory Palace</span>
+    <span id="statusbarRight" class="statusbar-right">Relate graph DB</span>
+  </footer>
 
   <div id="graphModal" class="modal graph-modal" hidden>
     <div class="modal-card graph-modal-card" role="dialog" aria-modal="true" aria-labelledby="fullGraphTitle">

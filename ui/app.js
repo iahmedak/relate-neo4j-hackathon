@@ -38,6 +38,17 @@ const els = {
   question: $('#question'),
   suggestions: $('#suggestions'),
   answer: $('#answer'),
+  noteBody: $('#noteBody'),
+  notePath: $('#notePath'),
+  memorySearch: $('#memorySearch'),
+  statusbarLeft: $('#statusbarLeft'),
+  statusbarRight: $('#statusbarRight'),
+  eventsBox: $('#eventsBox'),
+  ribbonVault: $('#ribbonVault'),
+  ribbonAsk: $('#ribbonAsk'),
+  ribbonGraph: $('#ribbonGraph'),
+  ribbonCompare: $('#ribbonCompare'),
+  ribbonEvents: $('#ribbonEvents'),
   eventCount: $('#eventCount'),
   eventList: $('#eventList'),
   compareModal: $('#compareModal'),
@@ -61,6 +72,7 @@ const state = {
   store: null,
   agent: 'main',
   skill: '',
+  query: '',
   question: '',
   answer: null,
   selectedMemory: null,
@@ -114,6 +126,7 @@ function bindEvents() {
     state.selectedNode = null;
     renderSessions();
     renderMemories();
+    renderNote();
     renderMiniGraph();
     if (!els.compareModal.hidden) populateCompareMemories();
     askQuestion();
@@ -122,6 +135,26 @@ function bindEvents() {
   els.skillFilter.addEventListener('change', () => {
     state.skill = els.skillFilter.value;
     renderMemories();
+  });
+
+  els.memorySearch.addEventListener('input', () => {
+    state.query = els.memorySearch.value.trim().toLowerCase();
+    renderMemories();
+  });
+
+  els.ribbonVault.addEventListener('click', () => {
+    els.sessionList.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    els.sessionList.querySelector('.tick')?.focus({ preventScroll: true });
+  });
+  els.ribbonAsk.addEventListener('click', () => {
+    els.question.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    els.question.focus();
+  });
+  els.ribbonGraph.addEventListener('click', openFullGraph);
+  els.ribbonCompare.addEventListener('click', openCompare);
+  els.ribbonEvents.addEventListener('click', () => {
+    els.eventsBox.open = !els.eventsBox.open;
+    if (els.eventsBox.open) els.eventList.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
 
   els.resetBtn.addEventListener('click', resetAll);
@@ -226,6 +259,7 @@ function applySnapshot(snapshot) {
   renderStatus();
   renderSessions();
   renderMemories();
+  renderNote();
   renderEvents();
   renderMiniGraph();
   if (!els.fullGraphModal.hidden) renderFullGraph();
@@ -235,11 +269,14 @@ function renderStatus() {
   if (!state.status) {
     els.status.textContent = 'Loading…';
     els.status.classList.remove('has-active');
+    els.statusbarRight.textContent = 'Loading…';
     return;
   }
   const { active, inactive } = state.status;
   els.status.textContent = `${active} active · ${inactive} off`;
   els.status.classList.toggle('has-active', active > 0);
+  const store = state.store ? ` · ${formatBytes(state.store.bytes)}` : '';
+  els.statusbarRight.textContent = `${active} active · ${inactive} off · Relate graph DB${store}`;
 }
 
 function renderSessions() {
@@ -256,9 +293,23 @@ function renderSessions() {
   for (const session of state.sessions) {
     const card = el('div', 'session');
     const head = el('div', 'session-head');
-    head.append(el('span', 'session-title', session.title || session.id));
+    const titleWrap = el('span', 'session-title-wrap');
+    titleWrap.append(el('span', 'folder-chevron', '▸'));
+    titleWrap.append(el('span', 'session-title', session.title || session.id));
+    head.append(titleWrap);
     head.append(el('span', 'session-date', formatDay(session.started_at)));
+    head.addEventListener('click', () => selectSession(session.id));
     card.append(head);
+
+    const inSession = state.memories.filter((memory) => memory.session.id === session.id);
+    const onCount = inSession.filter((memory) => memory.active).length;
+    card.append(
+      el(
+        'div',
+        'session-meta',
+        `${(session.checkpoints || []).length} checkpoints · ${inSession.length} notes · ${onCount} on`
+      )
+    );
 
     const ticks = el('div', 'ticks');
     for (const checkpoint of session.checkpoints || []) {
@@ -434,6 +485,7 @@ async function askQuestion() {
     renderAnswer(data);
     renderSessions();
     renderMemories();
+    renderNote();
     renderMiniGraph();
     revealFocusedMemory();
   } catch (error) {
@@ -567,6 +619,141 @@ function loadingBlock() {
   return block;
 }
 
+/* ---------- note pane (the palace note) ---------- */
+
+function makeSwitch(memory, className) {
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = className;
+  toggle.dataset.focusKey = `switch:${memory.id}`;
+  toggle.setAttribute('role', 'switch');
+  toggle.setAttribute('aria-checked', String(memory.active));
+  toggle.setAttribute(
+    'aria-label',
+    `${memory.active ? 'Switch off' : 'Switch on'} memory ${memory.id}`
+  );
+  toggle.append(el('span', 'knob'));
+  toggle.addEventListener('click', (event) => {
+    event.stopPropagation();
+    toggleMemory(memory.id, !memory.active);
+  });
+  return toggle;
+}
+
+function selectAgent(id) {
+  state.agent = id;
+  els.agentFilter.value = id;
+  state.selectedMemory = null;
+  state.selectedCheckpoint = null;
+  state.selectedNode = null;
+  renderSessions();
+  renderMemories();
+  renderNote();
+  renderMiniGraph();
+  askQuestion();
+}
+
+function renderNote() {
+  if (!els.noteBody) return;
+  const memory =
+    (state.selectedMemory &&
+      state.memories.find((item) => item.id === state.selectedMemory)) ||
+    focusMemory();
+
+  els.noteBody.replaceChildren();
+  els.notePath.replaceChildren();
+
+  if (!memory) {
+    els.notePath.append(el('span', null, 'memory-palace'));
+    els.noteBody.append(
+      el('p', 'answer-placeholder', 'No memory note selected. Pick a note in the vault or ask a question.')
+    );
+    els.statusbarLeft.textContent = 'Memory Palace';
+    return;
+  }
+
+  // Breadcrumb: memory-palace / session wing / checkpoint room / note.md
+  els.notePath.append(el('span', null, 'memory-palace'));
+  const crumbs = [
+    { label: memory.session.title || memory.session.id, action: () => selectSession(memory.session.id) },
+    { label: memory.checkpoint.summary || memory.checkpoint.id, action: () => selectCheckpoint(memory.checkpoint.id) },
+    { label: `${memory.id}.md`, action: null },
+  ];
+  for (const crumb of crumbs) {
+    els.notePath.append(el('span', 'note-path-sep', ' / '));
+    if (crumb.action) {
+      const button = el('button', 'note-crumb', crumb.label);
+      button.type = 'button';
+      button.addEventListener('click', crumb.action);
+      els.notePath.append(button);
+    } else {
+      els.notePath.append(el('span', 'note-crumb current', crumb.label));
+    }
+  }
+  els.statusbarLeft.textContent =
+    `${memory.session.id} / ${memory.checkpoint.id} / ${memory.id}.md`;
+
+  const head = el('div', 'note-head');
+  head.append(el('span', `kind-tag ${memory.kind}`, memory.kind.replace('_', ' ')));
+  head.append(el('span', 'memory-id', memory.id));
+  head.append(
+    el(
+      'span',
+      `note-status ${memory.active ? 'on' : 'off'}`,
+      memory.active ? 'on · agent can use this' : 'off · agent cannot see this'
+    )
+  );
+  head.append(makeSwitch(memory, 'switch note-switch'));
+  els.noteBody.append(head);
+
+  els.noteBody.append(el('h3', 'note-title', truncate(memory.text, 96)));
+
+  const properties = el('div', 'frontmatter');
+  const rows = [
+    ['kind', memory.kind.replace('_', ' ')],
+    ['agent', `${memory.agent.name} (${memory.agent.id})`],
+    ['checkpoint', `${memory.checkpoint.id} — ${memory.checkpoint.summary}`],
+    ['session', `${memory.session.id} — ${memory.session.title || ''}`],
+    ['skills', memory.skills.length ? memory.skills.join(', ') : '—'],
+    ['informed commits', String((memory.informed_commits || []).length)],
+    ['status', memory.active ? 'active' : 'off'],
+  ];
+  for (const [key, value] of rows) {
+    const row = el('div', 'prop');
+    row.append(el('span', 'prop-key', key));
+    row.append(el('span', 'prop-value', value));
+    row.title = value;
+    properties.append(row);
+  }
+  els.noteBody.append(properties);
+
+  els.noteBody.append(el('p', 'note-text', memory.text));
+
+  const links = el('div', 'note-links');
+  links.append(el('span', 'note-links-label', 'Links'));
+  const wiki = (label, action) => {
+    const chip = el('button', 'wiki-link', `[[${label}]]`);
+    chip.type = 'button';
+    chip.addEventListener('click', action);
+    return chip;
+  };
+  links.append(wiki(memory.session.title || memory.session.id, () => selectSession(memory.session.id)));
+  links.append(wiki(memory.checkpoint.summary || memory.checkpoint.id, () => selectCheckpoint(memory.checkpoint.id)));
+  links.append(wiki(memory.agent.name, () => selectAgent(memory.agent.id)));
+  for (const skill of memory.skills) {
+    const chip = el('span', 'wiki-link static', `[[${skill}]]`);
+    links.append(chip);
+  }
+  for (const commit of memory.informed_commits || []) {
+    const chip = el('span', 'commit-chip');
+    chip.append(el('code', null, commit.sha.slice(0, 7)));
+    chip.append(el('span', null, commit.message));
+    chip.title = `${commit.sha} · ${commit.message}`;
+    links.append(chip);
+  }
+  els.noteBody.append(links);
+}
+
 /* ---------- selection ---------- */
 
 function selectMemory(id, options = {}) {
@@ -576,6 +763,7 @@ function selectMemory(id, options = {}) {
   state.selectedNode = id;
   renderSessions();
   renderMemories();
+  renderNote();
   renderMiniGraph();
   applyPathSelection();
   if (options.reveal) revealFocusedMemory();
@@ -593,6 +781,7 @@ function selectCheckpoint(id) {
   state.selectedNode = id;
   renderSessions();
   renderMemories();
+  renderNote();
   renderMiniGraph();
   applyPathSelection();
 }
@@ -1198,6 +1387,22 @@ function visibleMemories() {
   return state.memories.filter((memory) => {
     if (!scope.has(memory.agent.id)) return false;
     if (state.skill && !memory.skills.includes(state.skill)) return false;
+    if (state.query) {
+      const haystack = [
+        memory.text,
+        memory.id,
+        memory.kind,
+        memory.checkpoint.id,
+        memory.checkpoint.summary,
+        memory.session.id,
+        memory.session.title,
+        memory.agent.id,
+        ...memory.skills,
+      ]
+        .join(' ')
+        .toLowerCase();
+      if (!haystack.includes(state.query)) return false;
+    }
     return true;
   });
 }

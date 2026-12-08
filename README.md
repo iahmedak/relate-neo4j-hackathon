@@ -26,6 +26,7 @@ Memory Dial makes memory **selective and inspectable**:
 - **Every answer shows its paths**: `memory -> checkpoint -> session -> agent`, so you can see which part of the history produced it.
 - **Superseded memories stay in the graph.** The newer decision is linked with `SUPERSEDES`, and turning both on surfaces the conflict instead of hiding it.
 - **The MCP server enforces the same active set.** A switched-off memory cannot reach the agent through tools.
+- **The UI is a memory palace.** An Obsidian-style vault (ribbon, explorer, note pane, inspector, status bar) over Serena-style hierarchy: session = wing, checkpoint = room, memory = note (`session/checkpoint/memory.md`). Each note shows frontmatter properties, `[[wikilink]]` provenance, and its own on/off switch; the Relate graph behind it is one click away in the full graph view.
 
 The relationships that matter are *provenance* (which checkpoint and session produced a memory), *scope* (which agent may use it), *supersession* (which decision replaced which), and *effect* (which commit a memory informed).
 
