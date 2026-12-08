@@ -946,12 +946,10 @@ function renderMiniGraph() {
     const source = positions.get(edge.source);
     const target = positions.get(edge.target);
     if (!source || !target) continue;
-    edgeLayer.append(svgEl('line', {
+    edgeLayer.append(svgEl('path', {
       class: `edge${edge.type === 'INFORMED' ? ' informed' : ''}`,
-      x1: source.x,
-      y1: source.y,
-      x2: target.x,
-      y2: target.y,
+      d: edgePath(source, target),
+      pathLength: 1,
     }));
   }
 
@@ -982,7 +980,8 @@ function renderMiniGraph() {
 }
 
 function miniNode(node, at, options) {
-  const radius = nodeShapeRadius(node);
+  const radius =
+    nodeShapeRadius(node) + (node.label === 'Memory' && node.active !== false ? 2 : 0);
   const group = svgEl('g', {
     class: `node kind-${node.kind}${node.label === 'Memory' ? ' memory' : ''}${node.label === 'Memory' && !node.active ? ' inactive' : ''}${options.selected ? ' selected' : ''}`,
     transform: `translate(${at.x}, ${at.y})`,
@@ -990,7 +989,7 @@ function miniNode(node, at, options) {
     role: 'button',
   });
 
-  group.append(makeShape(node));
+  group.append(makeShape(node, radius));
   const label = svgEl('text', {
     class: 'label',
     y: radius + 14,
@@ -1058,6 +1057,21 @@ function renderFullGraph() {
     header.textContent = column.title;
     headerLayer.append(header);
   }
+  const columnXs = Object.values(FULL_GRAPH_COLUMNS)
+    .map((column) => column.x)
+    .sort((a, b) => a - b);
+  for (let index = 0; index < columnXs.length - 1; index += 1) {
+    const dividerX = ((columnXs[index] + columnXs[index + 1]) / 2) * width;
+    headerLayer.append(
+      svgEl('line', {
+        class: 'col-divider',
+        x1: dividerX,
+        y1: 30,
+        x2: dividerX,
+        y2: height - 16,
+      })
+    );
+  }
   const adjacency = new Map(nodes.map((node) => [node.id, new Set()]));
   const edgeEls = [];
 
@@ -1065,12 +1079,10 @@ function renderFullGraph() {
     const source = positions.get(edge.source);
     const target = positions.get(edge.target);
     if (!source || !target) continue;
-    const line = svgEl('line', {
+    const line = svgEl('path', {
       class: `edge${edge.type === 'INFORMED' ? ' informed' : ''}`,
-      x1: source.x,
-      y1: source.y,
-      x2: target.x,
-      y2: target.y,
+      d: edgePath(source, target),
+      pathLength: 1,
     });
     edgeLayer.append(line);
     edgeEls.push({ edge, line });
@@ -1083,6 +1095,7 @@ function renderFullGraph() {
     if (!at) continue;
     const group = fullNode(node, at, {
       selected: node.id === state.selectedNode,
+      degree: adjacency.get(node.id)?.size || 0,
       onEnter: () => {
         inspectNode(node);
         highlightFullNode(node.id, adjacency, edgeEls);
@@ -1130,7 +1143,8 @@ function layoutFullGraph(nodes, width, height) {
 }
 
 function fullNode(node, at, options) {
-  const radius = nodeShapeRadius(node);
+  const baseRadius = nodeShapeRadius(node);
+  const radius = Math.min(baseRadius + (options.degree || 0) * 0.8, baseRadius + 5);
   const group = svgEl('g', {
     class: `node kind-${node.kind}${node.label === 'Memory' ? ' memory' : ''}${node.label === 'Memory' && !node.active ? ' inactive' : ''}${options.selected ? ' selected' : ''}`,
     transform: `translate(${at.x}, ${at.y})`,
@@ -1139,7 +1153,7 @@ function fullNode(node, at, options) {
   });
   group.dataset.id = node.id;
 
-  group.append(makeShape(node));
+  group.append(makeShape(node, radius));
 
   if (node.label === 'Memory') {
     const text = svgEl('text', { class: 'label side', x: radius + 9, y: 4 });
@@ -1454,26 +1468,43 @@ function svgEl(tag, attributes = {}) {
   return node;
 }
 
-function makeShape(node) {
+function edgePath(source, target) {
+  const dx = target.x - source.x;
+  const bend = Math.max(24, Math.abs(dx) * 0.45) * (dx >= 0 ? 1 : -1);
+  return (
+    `M ${source.x} ${source.y} ` +
+    `C ${source.x + bend} ${source.y}, ${target.x - bend} ${target.y}, ${target.x} ${target.y}`
+  );
+}
+
+function makeShape(node, radius = nodeShapeRadius(node)) {
+  const wrap = svgEl('g', { class: 'shape-wrap' });
+  wrap.append(svgEl('circle', { class: 'halo', r: Math.max(6, radius * 1.85) }));
   if (node.label === 'Commit' || node.label === 'File') {
-    const size = node.label === 'Commit' ? 10 : 8;
-    return svgEl('rect', {
-      class: 'shape',
-      x: -size / 2,
-      y: -size / 2,
-      width: size,
-      height: size,
-      rx: 1.5,
-    });
+    const size = radius * 2;
+    wrap.append(
+      svgEl('rect', {
+        class: 'shape',
+        x: -size / 2,
+        y: -size / 2,
+        width: size,
+        height: size,
+        rx: 1.5,
+      })
+    );
+    return wrap;
   }
   if (node.label === 'Skill') {
-    const r = nodeShapeRadius(node);
-    return svgEl('polygon', {
-      class: 'shape',
-      points: `0,${-r} ${r},0 0,${r} ${-r},0`,
-    });
+    wrap.append(
+      svgEl('polygon', {
+        class: 'shape',
+        points: `0,${-radius} ${radius},0 0,${radius} ${-radius},0`,
+      })
+    );
+    return wrap;
   }
-  return svgEl('circle', { class: 'shape', r: nodeShapeRadius(node) });
+  wrap.append(svgEl('circle', { class: 'shape', r: radius }));
+  return wrap;
 }
 
 function nodeShapeRadius(node) {

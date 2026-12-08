@@ -935,6 +935,80 @@ h1 { font-size: 16px; font-weight: 600; letter-spacing: -0.022em; line-height: 1
 .legend i.square { border-radius: 1px; }
 .legend i.diamond { border-radius: 0; transform: rotate(45deg); }
 
+/* graph polish: curved edges, halos, degree-sized nodes */
+
+.graph-wrap .edge { stroke-width: 1.3; }
+.full-graph-wrap .edge { opacity: 0.28; }
+.edge.hot { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--on) 55%, transparent)); }
+
+#graph .edge,
+#fullGraph .edge {
+  stroke-dasharray: 1;
+  animation: edgeDraw 0.7s ease both;
+}
+
+@keyframes edgeDraw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+.halo { fill: var(--faint); opacity: 0.14; }
+.node.kind-decision .halo { fill: var(--on); }
+.node.kind-fact .halo { fill: var(--link); }
+.node.kind-error_note .halo { fill: var(--reset); }
+.node.kind-session .halo { fill: var(--link); }
+.node.kind-checkpoint .halo { fill: var(--faint); }
+.node.kind-commit .halo { fill: var(--amber); }
+.node.kind-file .halo { fill: var(--faint); }
+.node.kind-skill .halo { fill: var(--violet); }
+.node.kind-agent .halo { fill: var(--ink); }
+
+.node.memory.inactive .halo {
+  fill: none;
+  stroke: var(--faint);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  opacity: 0.55;
+}
+
+.shape-wrap {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 160ms ease;
+  animation: nodeIn 380ms ease backwards;
+}
+
+@keyframes nodeIn {
+  from { opacity: 0; transform: scale(0.35); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.nodes > .node:nth-child(3n + 2) .shape-wrap { animation-delay: 0.06s; }
+.nodes > .node:nth-child(3n) .shape-wrap { animation-delay: 0.12s; }
+
+.node:hover .shape-wrap,
+.node:focus-visible .shape-wrap { transform: scale(1.16); }
+
+.node:hover .shape { stroke-width: 2.2; }
+.node:hover .halo { opacity: 0.3; }
+
+.node.selected .halo { animation: haloPulse 2.4s ease-in-out infinite; }
+
+@keyframes haloPulse {
+  0%, 100% { opacity: 0.32; }
+  50% { opacity: 0.12; }
+}
+
+#graph .node .label { font-size: 10.5px; }
+#graph .node.memory .label { font-size: 11.5px; }
+
+.col-divider {
+  stroke: var(--line);
+  stroke-width: 1;
+  stroke-dasharray: 2 6;
+  opacity: 0.7;
+}
+
 /* ---------- memory switches ---------- */
 
 .filters {
