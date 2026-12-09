@@ -44,7 +44,7 @@ SCENES = [
         "narration": (
             "Coding agents remember everything, or nothing. This is Memory Dial: "
             "a memory graph where every memory has a switch. Here is the whole graph; "
-            "the answer path is the main view."
+            "every note in the palace is a memory you can switch."
         ),
         "min": 9.0,
     },
@@ -56,6 +56,15 @@ SCENES = [
             "traces the selected memory."
         ),
         "min": 11.0,
+    },
+    {
+        "caption": "Nearby memories: paths two to four hops through checkpoints and sessions.",
+        "narration": (
+            "A note also shows what was decided around it. Relate walks two to four hops "
+            "through the checkpoint and session, so related decisions surface without a "
+            "fixed join."
+        ),
+        "min": 10.0,
     },
     {
         "caption": "Switch one memory off. The node stays; the answer changes.",
@@ -415,8 +424,18 @@ def record() -> tuple[Path, list[float], list[float], list[Path]]:
             page.wait_for_timeout(500)
             finish(1, start)
 
-            # 3. Switch the cursor decision off; the selected node stays, dimmed
+            # 3. Nearby memories: variable-length paths through checkpoint/session
             start = begin(2)
+            page.evaluate("window.stageTop()")
+            page.wait_for_timeout(700)
+            page.evaluate("window.highlight('.note-nearby')")
+            page.wait_for_timeout(900)
+            page.hover(".nearby-chip")
+            page.wait_for_timeout(2400)
+            finish(2, start)
+
+            # 4. Switch the cursor decision off; the selected node stays, dimmed
+            start = begin(3)
             page.evaluate("window.smoothScroll('.memory[data-id=\"m-ck-2-1\"]')")
             page.wait_for_timeout(700)
             page.evaluate("window.highlight('.memory[data-id=\"m-ck-2-1\"] .switch')")
@@ -426,10 +445,10 @@ def record() -> tuple[Path, list[float], list[float], list[Path]]:
             page.wait_for_timeout(1700)
             page.evaluate("window.smoothScroll('#answer')")
             page.wait_for_timeout(800)
-            finish(2, start)
+            finish(3, start)
 
-            # 4. Conflict: cursor on, superseded offset on, hold, then stale one off
-            start = begin(3)
+            # 5. Conflict: cursor on, superseded offset on, hold, then stale one off
+            start = begin(4)
             page.evaluate("window.smoothScroll('.memory[data-id=\"m-ck-2-1\"]')")
             page.wait_for_timeout(500)
             page.locator('.memory[data-id="m-ck-2-1"] .switch').click()
@@ -447,10 +466,10 @@ def record() -> tuple[Path, list[float], list[float], list[Path]]:
             page.wait_for_timeout(700)
             page.evaluate("window.smoothScroll('#answer')")
             page.wait_for_timeout(800)
-            finish(3, start)
+            finish(4, start)
 
             # 5. Reset and undo
-            start = begin(4)
+            start = begin(5)
             page.evaluate("window.stageTop()")
             page.wait_for_timeout(600)
             page.evaluate("window.highlight('#resetBtn')")
@@ -469,10 +488,10 @@ def record() -> tuple[Path, list[float], list[float], list[Path]]:
             page.wait_for_timeout(1000)
             page.evaluate("window.smoothScroll('#answer')")
             page.wait_for_timeout(900)
-            finish(4, start)
+            finish(5, start)
 
             # 6. Compare
-            start = begin(5)
+            start = begin(6)
             page.evaluate("window.stageTop()")
             page.wait_for_timeout(500)
             page.evaluate("window.highlight('#compareBtn')")
@@ -483,12 +502,12 @@ def record() -> tuple[Path, list[float], list[float], list[Path]]:
                 "document.querySelector('#compareModal .modal-card').scrollTo({top: 160, behavior: 'smooth'})"
             )
             page.wait_for_timeout(1200)
-            finish(5, start)
+            finish(6, start)
             page.locator("#closeCompare").click()
             page.wait_for_timeout(500)
 
             # 7. Switch off the import error note, then show MCP output
-            start = begin(6)
+            start = begin(7)
             page.evaluate("window.smoothScroll('.memory[data-id=\"m-ck-4-1\"]')")
             page.wait_for_timeout(600)
             page.evaluate("window.highlight('.memory[data-id=\"m-ck-4-1\"] .switch')")
@@ -497,7 +516,7 @@ def record() -> tuple[Path, list[float], list[float], list[Path]]:
 
             output = mcp_output()
             terminal = TERMINAL_HTML.replace(
-                "__CAPTION__", html.escape(SCENES[6]["caption"])
+                "__CAPTION__", html.escape(SCENES[7]["caption"])
             )
             page.set_content(terminal)
             page.wait_for_timeout(400)
@@ -517,16 +536,22 @@ def record() -> tuple[Path, list[float], list[float], list[Path]]:
                 output,
             )
             page.wait_for_timeout(1000)
-            finish(6, start)
+            finish(7, start)
 
             # 8. Close on the restored UI
             page.goto(BASE, wait_until="domcontentloaded")
             page.wait_for_selector("#memoryList .memory")
+            page.wait_for_timeout(600)
             page.evaluate(CAPTION_JS)
-            start = begin(7)
+            start = begin(8)
+            # Put the import error note back on so the demo ends at 8 active · 1 off.
+            page.evaluate("window.smoothScroll('.memory[data-id=\"m-ck-4-1\"]')")
+            page.wait_for_timeout(400)
+            page.locator('.memory[data-id="m-ck-4-1"] .switch').click()
+            page.wait_for_timeout(700)
             page.evaluate("window.stageTop(false)")
             page.wait_for_timeout(1000)
-            finish(7, start)
+            finish(8, start)
 
             context.close()
             video = Path(page.video.path())

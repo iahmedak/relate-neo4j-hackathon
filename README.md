@@ -6,7 +6,7 @@ Memory Dial is a local, single-file [Relate by Neo4j](https://relatedb.ai) graph
 
 ![Memory Dial UI](docs/screenshot.png)
 
-[Full graph](docs/full-graph.png) · [Watch the 1:43 demo](docs/demo.mp4) · [Demo script](docs/demo-script.md)
+[Full graph](docs/full-graph.png) · [Watch the 1:51 demo](docs/demo.mp4) · [Demo script](docs/demo-script.md)
 
 ## For judges (60 seconds)
 
@@ -160,18 +160,19 @@ Each file in [`queries/`](queries/) is a documented, runnable Cypher query. They
 
 Queries 6 and 7 are **variable-length path** queries: the number of hops is not known when the query is written. Older decisions can be replaced repeatedly, and "nearby" memories are two hops away inside one checkpoint but four hops away across checkpoints in the same session. Relate returns the hop count and the nodes actually traversed, so the UI and the verifier can check the depth rather than assume it.
 
-## Demo (1 minute 43 seconds)
+## Demo (1 minute 51 seconds)
 
 The recorded walkthrough is [`docs/demo.mp4`](docs/demo.mp4). The short version:
 
 1. **Open on the full graph.** The seven-column map shows all 39 nodes: three sessions, nine checkpoints, nine memories, seven commits, six files, three skills and two agents. The superseded memory is still present.
 2. **Ask "How should the export endpoint paginate large results?"** The answer leads with two path cards. Each card is `memory -> checkpoint -> session -> agent`, so the provenance is visible before the prose.
-3. **Trace one path.** Click a path card and the mini map below draws only that memory's path: `m-ck-2-1 -> ck-2 -> ses-export -> main`.
-4. **Switch off the cursor decision.** The answer falls back to the 500-row cap; the path changes and the node dims but stays in the graph. Switch it back on.
-5. **Switch on the superseded offset decision.** The answer now flags the conflict: `m-ck-2-1 supersedes m-ck-1-1`, both paths visible. Switch it back off.
-6. **Reset all memories.** 0 active, "Nothing is deleted", Undo banner. Ask again: no memory path. Undo restores the previous set.
-7. **Open Compare.** Fresh / one memory / full set side by side, with the question-aware memory preselected and the answer difference and paths.
-8. **Switch off the import error note, then call MCP.** `list_active_memories` drops to 6 for `main` and the nightly-import answer only has the retry decision. Inactive memories never reach the agent.
+3. **Read the nearby memories.** The note's Nearby row lists 2-hop and 4-hop paths found by [`07_memory_lineage.cypher`](queries/07_memory_lineage.cypher); click a chip to open that note.
+4. **Trace one path.** Click a path card and the mini map below draws only that memory's path: `m-ck-2-1 -> ck-2 -> ses-export -> main`.
+5. **Switch off the cursor decision.** The answer falls back to the 500-row cap; the path changes and the node dims but stays in the graph. Switch it back on.
+6. **Switch on the superseded offset decision.** The answer now flags the conflict: `m-ck-2-1 supersedes m-ck-1-1`, both paths visible. Switch it back off.
+7. **Reset all memories.** 0 active, "Nothing is deleted", Undo banner. Ask again: no memory path. Undo restores the previous set.
+8. **Open Compare.** Fresh / one memory / full set side by side, with the question-aware memory preselected and the answer difference and paths.
+9. **Switch off the import error note, then call MCP.** `list_active_memories` drops to 6 for `main` and the nightly-import answer only has the retry decision. Inactive memories never reach the agent.
 
 The full narration and fallback plan are in [`docs/demo-script.md`](docs/demo-script.md). The submission copy is in [`docs/devpost.md`](docs/devpost.md).
 

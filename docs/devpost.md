@@ -10,7 +10,7 @@ A coding agent's memory as a graph you can switch.
 
 ## Demo video
 
-[Memory Dial — 1:43 demo](https://github.com/iahmedak/relate-neo4j-hackathon/blob/main/docs/demo.mp4) (also committed at `docs/demo.mp4`).
+[Memory Dial — 1:51 demo](https://github.com/iahmedak/relate-neo4j-hackathon/blob/main/docs/demo.mp4) (also committed at `docs/demo.mp4`).
 
 ## Inspiration
 
@@ -122,7 +122,7 @@ Repo: <https://github.com/iahmedak/relate-neo4j-hackathon>
 - [x] Topic `relate` added (plus `relate-neo4j-hackathon`)
 - [x] Persistent store committed: `data/memory-dial.rl`
 - [x] Working code: 30 tests, 22-check verifier, MCP stdio smoke test
-- [x] Demo video committed: `docs/demo.mp4` (1 minute 43 seconds)
+- [x] Demo video committed: `docs/demo.mp4` (1 minute 51 seconds)
 - [x] README states the Relate mode (single file) and why
 - [ ] Log in at <https://relate.devpost.com/>, create the project, paste this copy, and submit before **Dec 11, 2026, 6:00 PM PST** (Dec 12, 7:30 AM GMT+5:30).
 

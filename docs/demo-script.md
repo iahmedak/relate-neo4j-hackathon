@@ -1,4 +1,4 @@
-# Demo script (1 minute 43 seconds)
+# Demo script (1 minute 51 seconds)
 
 The recorded video is [`demo.mp4`](demo.mp4). This file is the shot list and
 narration it was recorded from; `scripts/record_demo.py` automates the same flow
@@ -7,22 +7,22 @@ with Playwright, Windows SAPI narration and ffmpeg.
 Record at 1440x1000 or larger. Dark theme reads better on video. Start from a
 clean store (`scripts/build_store.py`) so the counter reads **8 active · 1 off**.
 
-The timings below are approximate; the recorded cut is 102.6 seconds.
+The timings below are approximate; the recorded cut is 110.7 seconds.
 
-## 0:00-0:12 — Opening: the whole graph
+## 0:00-0:13 — Opening: the whole graph
 
 **Screen:** the full graph modal, all seven columns visible.
 
-**Do:** open **Full graph**; hold on the map long enough to read the column
-headers and the 39 node labels. Then close it.
+**Do:** open **Full graph** from the provenance map; hold on the map long enough
+to read the column headers and the 39 node labels. Then close it.
 
 **Say:**
-> "Coding agents remember everything, or nothing. This is Memory Dial: a memory graph where every memory has a switch. Here is the whole graph; the answer path is the main view."
+> "Coding agents remember everything, or nothing. This is Memory Dial: a memory graph where every memory has a switch. Here is the whole graph; every note in the palace is a memory you can switch."
 
 **Point at:** `AGENT`, `SESSION`, `SKILL`, `CHECKPOINT`, `MEMORY`, `COMMIT`,
 `FILE`; the dimmed superseded memory; the `main` and `reviewer` scopes.
 
-## 0:12-0:27 — Ask, and read the paths first
+## 0:13-0:27 — Ask, and read the paths first
 
 **Do:** click the first suggested question, "How should the export endpoint paginate large results?"
 
@@ -34,17 +34,30 @@ headers and the 39 node labels. Then close it.
 `m-ck-2-2 -> ck-2 -> ses-export -> main`; the mini map shows only the selected
 path.
 
-## 0:27-0:38 — Switch one memory off
+## 0:27-0:37 — Nearby memories (variable-length path)
 
-**Do:** click the **Active** switch on "Use cursor pagination for the export endpoint; offset pagination stops when under concurrent writes." The answer updates to the 500-row cap.
+**Do:** return to the note and hold on its **Nearby** row. Hover the `2 hops`
+chip, then let the `4 hops` chips read.
+
+**Say:**
+> "A note also shows what was decided around it. Relate walks two to four hops through the checkpoint and session, so related decisions surface without a fixed join."
+
+**Point at:** the `2 hops` and `4 hops` pills, `via 3 paths`, and the source file
+[`queries/07_memory_lineage.cypher`](../queries/07_memory_lineage.cypher).
+Clicking a chip opens the nearby note; the depth is returned by the query, not
+assumed.
+
+## 0:37-0:48 — Switch one memory off
+
+**Do:** click the switch on "Use cursor pagination for the export endpoint; offset pagination skips rows under concurrent writes." in **Notes & switches**.
 
 **Say:**
 > "Switch the cursor decision off. The node stays in the graph, dimmed, but the answer changes. Now only the 500-row cap is used, and the path proves it."
 
 **Point at:** the remaining path card `m-ck-2-2`, the dimmed `m-ck-2-1` in the
-right rail, and the answer text.
+inspector, and the answer text. The counter reads **7 active · 2 off**.
 
-## 0:38-0:53 — Superseded memory and conflict
+## 0:48-1:02 — Superseded memory and conflict
 
 **Do:** switch the cursor decision back on, then switch on the off memory "Use offset pagination for the export endpoint." Hold on the answer. It turns red and reports a conflict. Then switch the offset memory back off.
 
@@ -52,19 +65,19 @@ right rail, and the answer text.
 > "Switch it back on. The older offset decision was superseded, so it's off. Turn it on, and the answer doesn't pick silently: it flags the conflict and shows both paths. I'll switch the stale one back off."
 
 **Point at:** `m-ck-2-1 supersedes m-ck-1-1`; both path cards; the conflict
-notice above the answer.
+notice above the answer. The counter returns to **8 active · 1 off**.
 
-## 0:53-1:08 — Reset, nothing deleted, undo
+## 1:02-1:16 — Reset, nothing deleted, undo
 
-**Do:** click **Reset all**, confirm. The banner appears: **"Reset 9 memories. Nothing deleted. Undo for 30s."** The counter reads 0 active and the answer has no memory path. Click **Undo**.
+**Do:** click **Reset all**, confirm. The banner appears: **"8 memories switched off. Nothing is deleted."** The counter reads **0 active · 9 off** and the answer has no memory path. Click **Undo**.
 
 **Say:**
 > "Reset all memories. Every switch goes off, and the answer has no memory path. But nothing is deleted: the reset is an event in the graph, and Undo restores the previous set."
 
-**Point at:** the reset banner, "Active 0 of 9", the no-memory answer, then the
-restored **8 active · 1 off** counter.
+**Point at:** the reset banner, **0 active · 9 off**, the no-memory answer, then
+the restored **8 active · 1 off** counter.
 
-## 1:08-1:18 — Compare
+## 1:16-1:26 — Compare
 
 **Do:** click **Compare**. The modal shows Fresh / One memory / Full set. The one-memory column defaults to the best match for the question.
 
@@ -72,9 +85,11 @@ restored **8 active · 1 off** counter.
 > "Compare runs the same question against no memory, one memory, and the full set, side by side. The store is not modified."
 
 **Point at:** the question-aware default (`m-ck-2-2` for the pagination
-question), the three answers, and their paths.
+question), the three answers, and their paths. The full-set column includes the
+superseded memory by design, so it reports the conflict that the switches
+prevent.
 
-## 1:18-1:33 — MCP closes the loop
+## 1:26-1:40 — MCP closes the loop
 
 **Do:** switch off the import error note in the UI ("The nightly import failed because timestamps were parsed as local time"), then switch to a terminal and run:
 
@@ -90,9 +105,10 @@ The server returns **6 active memories for `main`** and the answer uses only the
 **Point at:** `active for main: 6`, the six listed paths, and `used: 1` with only
 the retry memory.
 
-## 1:33-1:43 — Close
+## 1:40-1:51 — Close
 
-**Screen:** the UI, back at the top, full graph closed.
+**Screen:** the UI again, back at the palace note, full graph closed. The import
+note is switched back on so the closing counter reads **8 active · 1 off**.
 
 **Say:**
 > "Relate keeps the graph in one file. The UI and the MCP server open it per request. Memory Dial: context you can switch."
@@ -100,6 +116,7 @@ the retry memory.
 ## Fallbacks
 
 - If the browser confirm blocks recording, press Enter to accept; the banner is the point.
+- If the recording starts on a dirty store, run `scripts/build_store.py` and reload before the take.
 - If port 8765 is busy, use `--port 8766` and update the URL.
 - If MCP output is slow, run `scripts/mcp_smoke.py` once before recording to warm the interpreter, then reset the store.
 - If Undo expires, reset again and click Undo within 30 seconds; the store is unaffected either way.
@@ -111,6 +128,6 @@ the retry memory.
 - [ ] `python -m pytest -q` passes.
 - [ ] `python scripts/verify.py` passes.
 - [ ] UI open at 127.0.0.1:8765, no console errors.
-- [ ] Full graph opens and all 39 labels are readable at the recording size.
+- [ ] Full graph opens; all 39 labels are present and non-overlapping at the recording size.
 - [ ] Terminal font large enough to read the MCP output.
 - [ ] Notifications off; browser zoom 100%.
