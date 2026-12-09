@@ -752,6 +752,39 @@ function renderNote() {
     links.append(chip);
   }
   els.noteBody.append(links);
+
+  // Variable-length query: memories reachable through checkpoints/sessions.
+  const nearby = el('div', 'note-nearby');
+  nearby.append(el('span', 'note-links-label', 'Nearby'));
+  const slots = el('div', 'nearby-slots', 'Walking 2–4 hops…');
+  nearby.append(slots);
+  els.noteBody.append(nearby);
+  loadLineage(memory, slots, nearby);
+}
+
+async function loadLineage(memory, slots, container) {
+  try {
+    const data = await api(`/api/lineage?id=${encodeURIComponent(memory.id)}`);
+    // The note may have changed while the query ran.
+    if (state.selectedMemory !== memory.id) return;
+    slots.replaceChildren();
+    if (!data.nearby.length) {
+      slots.append(el('span', 'hint', 'No neighbouring memories.'));
+      return;
+    }
+    for (const row of data.nearby) {
+      const chip = el('button', 'nearby-chip');
+      chip.type = 'button';
+      chip.append(el('span', `hop hop-${row.hops}`, `${row.hops} hops`));
+      chip.append(el('span', 'nearby-text', truncate(row.nearby_text, 64)));
+      chip.title = `${row.nearby_id} · ${row.via_checkpoints.join(' → ')}`;
+      chip.addEventListener('click', () => selectMemory(row.nearby_id, { reveal: true }));
+      slots.append(chip);
+    }
+    container.append(el('span', 'hint', `via ${data.count} path${data.count === 1 ? '' : 's'}`));
+  } catch (error) {
+    slots.replaceChildren(el('span', 'hint', `Lineage unavailable: ${error.message}`));
+  }
 }
 
 /* ---------- selection ---------- */

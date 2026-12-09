@@ -162,9 +162,11 @@ def test_query_files_all_run(conn):
         "03_reset_recover.cypher": {},
         "04_skill_dependency.cypher": {"skill": "relate"},
         "05_time_travel.cypher": {"at": "2026-11-25T00:00:00Z"},
+        "06_supersession_chain.cypher": {"id": None},
+        "07_memory_lineage.cypher": {"id": "m-ck-2-1"},
     }
     files = sorted(paths.QUERY_DIR.glob("*.cypher"))
-    assert len(files) == 5
+    assert len(files) == 7
 
     def run(name):
         return [
@@ -179,6 +181,8 @@ def test_query_files_all_run(conn):
         "02_why_commit.cypher",
         "04_skill_dependency.cypher",
         "05_time_travel.cypher",
+        "06_supersession_chain.cypher",
+        "07_memory_lineage.cypher",
     ):
         assert run(name), f"{name} returned no rows"
 
@@ -186,6 +190,39 @@ def test_query_files_all_run(conn):
     assert run("03_reset_recover.cypher") == []
     ops.reset_all(conn)
     assert run("03_reset_recover.cypher")[0]["memories_still_exist"] == 9
+
+
+def test_supersession_chain_is_variable_length(conn):
+    rows = ops.supersession_chain(conn, "m-ck-2-1")
+    assert rows
+    row = rows[0]
+    assert row["superseded_by"] == "m-ck-2-1"
+    assert row["replaces"] == "m-ck-1-1"
+    assert row["hops"] == 1
+    assert row["chain"] == ["m-ck-2-1", "m-ck-1-1"]
+
+    # Unanchored, the query returns every chain in the store.
+    assert {r["superseded_by"] for r in ops.supersession_chain(conn)} == {"m-ck-2-1"}
+
+
+def test_memory_lineage_walks_multiple_hops(conn):
+    rows = ops.memory_lineage(conn, "m-ck-2-1")
+    by_id = {row["nearby_id"]: row for row in rows}
+
+    # Same checkpoint: two hops (Memory <- FROM - Checkpoint - FROM -> Memory).
+    assert by_id["m-ck-2-2"]["hops"] == 2
+    assert by_id["m-ck-2-2"]["via_checkpoints"] == ["ck-2"]
+
+    # Sibling checkpoints in the same session: four hops.
+    assert by_id["m-ck-1-1"]["hops"] == 4
+    assert by_id["m-ck-3-1"]["hops"] == 4
+    assert set(by_id["m-ck-1-1"]["via_checkpoints"]) == {"ck-2", "ck-1"}
+
+    # The traversal never leaves the session once it has entered one.
+    assert all(
+        row["via_sessions"] == ["ses-export"] for row in rows if row["hops"] == 4
+    )
+    assert by_id["m-ck-2-2"]["via_sessions"] == []
 
 
 def test_unknown_ids_raise_clean_errors(conn):

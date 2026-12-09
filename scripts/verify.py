@@ -90,9 +90,25 @@ def main() -> int:
                 "03_reset_recover.cypher": {},
                 "04_skill_dependency.cypher": {"skill": "relate"},
                 "05_time_travel.cypher": {"at": "2026-11-25T00:00:00Z"},
+                "06_supersession_chain.cypher": {"id": None},
+                "07_memory_lineage.cypher": {"id": "m-ck-2-1"},
             }[name]
             rows = [row.data() for row in conn.execute((paths.QUERY_DIR / name).read_text(encoding="utf-8"), params)]
             check(f"query {name} returns rows", bool(rows))
+
+        # Variable-length paths must actually be variable: the lineage query
+        # has to reach past one hop, and the supersession query has to record
+        # how many replacements deep the chain runs.
+        chain = ops.supersession_chain(conn)
+        check(
+            "supersession chains carry a hop count",
+            bool(chain) and all(row["hops"] >= 1 for row in chain),
+        )
+        lineage = ops.memory_lineage(conn, "m-ck-2-1")
+        check(
+            "lineage path walks more than one hop",
+            bool(lineage) and max(row["hops"] for row in lineage) >= 4,
+        )
     finally:
         conn.close()
         shutil.rmtree(tmp.parent, ignore_errors=True)

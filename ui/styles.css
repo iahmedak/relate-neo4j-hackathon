@@ -1378,7 +1378,9 @@ h1 { font-size: 16px; font-weight: 600; letter-spacing: -0.022em; line-height: 1
   display: flex;
 }
 
-.workspace { grid-template-columns: 44px 256px minmax(0, 1fr) 372px; }
+/* The ribbon is a sibling of .workspace (see .shell), so the workspace
+   itself has three columns: vault, stage, inspector. */
+.workspace { grid-template-columns: 256px minmax(0, 1fr) 372px; }
 
 .ribbon {
   flex: none;
@@ -1566,6 +1568,51 @@ button.note-crumb:hover { color: var(--link); text-decoration: underline; }
 
 button.wiki-link:hover { text-decoration: underline; }
 .wiki-link.static { cursor: default; }
+
+/* variable-length lineage chips */
+
+.note-nearby {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.nearby-slots { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+
+.nearby-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  padding: 4px 9px 4px 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 11.5px;
+  text-align: left;
+}
+
+.nearby-chip:hover { border-color: var(--link); background: color-mix(in srgb, var(--link) 8%, var(--surface)); }
+
+.hop {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--pill);
+  background: color-mix(in srgb, var(--violet) 14%, transparent);
+  color: var(--violet);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hop-4 { background: color-mix(in srgb, var(--link) 14%, transparent); color: var(--link); }
+
+.nearby-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* status bar */
 

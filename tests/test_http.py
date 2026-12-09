@@ -71,6 +71,31 @@ def test_ask_and_toggle_accept_json(server):
     assert payload["snapshot"]["status"]["active"] == 7
 
 
+def test_lineage_endpoint_walks_variable_hops(server):
+    status, payload = request(server, "/api/lineage?id=m-ck-2-1")
+    assert status == 200
+    assert payload["count"] == len(payload["nearby"]) == 3
+    hops = {row["nearby_id"]: row["hops"] for row in payload["nearby"]}
+    assert hops == {"m-ck-2-2": 2, "m-ck-1-1": 4, "m-ck-3-1": 4}
+    assert payload["nearby"][0]["via_checkpoints"] == ["ck-2"]
+
+
+def test_supersession_endpoint_returns_chain(server):
+    status, payload = request(server, "/api/supersession?id=m-ck-1-1")
+    assert status == 200
+    assert payload["count"] == 1
+    chain = payload["chains"][0]
+    assert chain["chain"] == ["m-ck-2-1", "m-ck-1-1"]
+    assert chain["hops"] == 1
+    assert chain["older_active"] is False
+
+    status, payload = request(server, "/api/supersession")
+    assert status == 200 and payload["count"] == 1
+
+    status, payload = request(server, "/api/lineage")
+    assert status == 400 and "id is required" in payload["error"]
+
+
 def test_unknown_memory_is_a_400(server):
     status, payload = request(
         server, "/api/toggle", method="POST", body={"id": "m-nope", "active": True}

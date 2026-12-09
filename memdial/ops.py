@@ -442,6 +442,24 @@ def skill_dependency(conn, skill: str) -> list[dict]:
     )
 
 
+def supersession_chain(conn, memory_id: str | None = None) -> list[dict]:
+    """Every SUPERSEDES chain, or only the chains touching one memory."""
+    return _rows(
+        conn,
+        (paths.QUERY_DIR / "06_supersession_chain.cypher").read_text(encoding="utf-8"),
+        {"id": memory_id or None},
+    )
+
+
+def memory_lineage(conn, memory_id: str) -> list[dict]:
+    """Memories reachable within 2-4 hops through checkpoints and sessions."""
+    return _rows(
+        conn,
+        (paths.QUERY_DIR / "07_memory_lineage.cypher").read_text(encoding="utf-8"),
+        {"id": memory_id},
+    )
+
+
 def reset_report(conn) -> dict | None:
     rows = _rows(
         conn,

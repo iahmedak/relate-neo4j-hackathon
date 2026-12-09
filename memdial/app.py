@@ -194,6 +194,28 @@ def _dispatch_get(path: str, query: str) -> tuple[int, str, bytes]:
             finally:
                 conn.close()
 
+    if path == "/api/lineage":
+        memory_id = parse_qs(query).get("id", [""])[0].strip()
+        if not memory_id:
+            raise ValueError("id is required")
+        with LOCK:
+            conn = db.connect(read_only=True)
+            try:
+                rows = ops.memory_lineage(conn, memory_id)
+            finally:
+                conn.close()
+        return _json({"id": memory_id, "nearby": rows, "count": len(rows)})
+
+    if path == "/api/supersession":
+        memory_id = parse_qs(query).get("id", [""])[0].strip() or None
+        with LOCK:
+            conn = db.connect(read_only=True)
+            try:
+                rows = ops.supersession_chain(conn, memory_id)
+            finally:
+                conn.close()
+        return _json({"id": memory_id, "chains": rows, "count": len(rows)})
+
     return _json({"error": "not found"}, 404)
 
 

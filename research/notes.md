@@ -57,6 +57,6 @@ The closest honest comparison is Supersede (revision-aware memory) plus CrossChe
 - [x] Public repo (to create) with README covering use case, Relate mode and why, setup, data location.
 - [ ] GitHub topics `relate` and `relate-neo4j-hackathon`.
 - [x] Persistent store committed: `data/memory-dial.rl`.
-- [x] Working code: UI, MCP server, five queries, tests.
+- [x] Working code: UI, MCP server, seven queries, tests.
 - [ ] 1–2 minute demo video.
 - [x] Fixture-only data; no private transcripts.

@@ -39,13 +39,17 @@ Relate runs embedded through the `relate-db` Python package, in **single-file** 
 
 The UI is a stdlib Python HTTP server plus vanilla HTML/CSS/JS. There is no Node build and no external assets. The center of the page is the answer path; the map below shows only the selected memory's provenance, and the full graph opens in a modal on a fixed seven-column layout. The same store always draws the same picture, and all 39 labels fit without overlap. Every request opens and closes its own Relate connection, which keeps the file portable and avoids a long-held writer lock.
 
-The five Cypher queries are checked-in files:
+The seven Cypher queries are checked-in files:
 
 1. active memories in an agent's scope
 2. why a commit exists
 3. reset and recover (proof that nothing was deleted)
 4. skill dependency
 5. time travel over the event sequence
+6. supersession chains, walking `SUPERSEDES*1..5` so a decision can be replaced more than once
+7. memory lineage, walking `FROM|HAS*2..4` to find what was decided around a memory
+
+Queries 6 and 7 are variable-length: the hop count is discovered at query time, and the returned rows carry it, so depth is checked rather than assumed.
 
 The MCP server uses `mcp==2.3.0` and exposes five read-only tools over stdio. The answer engine is deterministic: keyword overlap over active memories, thresholded and capped, ordered by score then creation time. No model call, no API key, so the effect of a switch is reproducible.
 
@@ -63,7 +67,7 @@ The fixture generator builds a real git history and a JSONL session log, then th
 - A working end-to-end loop: fixture → Relate store → UI switch → answer change → MCP result change.
 - A reset that provably deletes nothing, with an undo path and a query that proves it.
 - A three-way answer comparison that makes the marginal value of one memory visible.
-- 26 tests and an 18-check verifier that run against a temporary copy of the store.
+- 30 tests and a 22-check verifier that run against a temporary copy of the store.
 - A committed `.rl` file a judge can open without running an import.
 
 ## What we learned
@@ -100,8 +104,8 @@ uv pip install -r requirements-dev.txt   # runtime deps + pytest
 Verify the claims:
 
 ```bash
-.venv\Scripts\python.exe -m pytest -q        # 26 tests
-.venv\Scripts\python.exe scripts\verify.py   # 18 checks
+.venv\Scripts\python.exe -m pytest -q        # 30 tests
+.venv\Scripts\python.exe scripts\verify.py   # 22 checks
 ```
 
 Then connect the MCP server:
@@ -117,7 +121,7 @@ Repo: <https://github.com/iahmedak/relate-neo4j-hackathon>
 - [x] Public GitHub repo: <https://github.com/iahmedak/relate-neo4j-hackathon>
 - [x] Topic `relate` added (plus `relate-neo4j-hackathon`)
 - [x] Persistent store committed: `data/memory-dial.rl`
-- [x] Working code: 26 tests, 18-check verifier, MCP stdio smoke test
+- [x] Working code: 30 tests, 22-check verifier, MCP stdio smoke test
 - [x] Demo video committed: `docs/demo.mp4` (1 minute 43 seconds)
 - [x] README states the Relate mode (single file) and why
 - [ ] Log in at <https://relate.devpost.com/>, create the project, paste this copy, and submit before **Dec 11, 2026, 6:00 PM PST** (Dec 12, 7:30 AM GMT+5:30).

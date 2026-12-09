@@ -13,7 +13,7 @@ Memory Dial is a local, single-file [Relate by Neo4j](https://relatedb.ai) graph
 - **Watch:** [the demo](docs/demo.mp4) — full graph 0:00 · answer paths 0:12 · switch 0:27 · conflict 0:38 · reset/undo 0:53 · compare 1:08 · MCP 1:18.
 - **Run:** [setup](#setup-and-run) needs Python 3.12 and no database server, API key or Node build.
 - **Test the claim:** ask the first question, switch off **Use cursor pagination**, and watch the answer, path and graph change. Then run `scripts/mcp_smoke.py`; the same store returns one fewer active memory.
-- **Verify:** `pytest -q` (26 tests) and `scripts/verify.py` (18 checks) both run against a temporary copy of the committed store.
+- **Verify:** `pytest -q` (30 tests) and `scripts/verify.py` (22 checks) both run against a temporary copy of the committed store.
 
 ## Use case
 
@@ -89,11 +89,11 @@ pip install -r requirements-dev.txt
 ### Verify
 
 ```bash
-.venv\Scripts\python.exe -m pytest -q          # 26 tests
-.venv\Scripts\python.exe scripts\verify.py     # 18 demo-invariant checks
+.venv\Scripts\python.exe -m pytest -q          # 30 tests
+.venv\Scripts\python.exe scripts\verify.py     # 22 demo-invariant checks
 ```
 
-`verify.py` works on a temporary copy: it resets, proves nothing was deleted, undoes the reset, and runs all five Cypher files.
+`verify.py` works on a temporary copy: it resets, proves nothing was deleted, undoes the reset, and runs all seven Cypher files.
 
 ### Connect an MCP host
 
@@ -144,7 +144,7 @@ relate --database data/memory-dial.rl -c "MATCH (m:Memory) RETURN m.id, m.active
 
 The CLI is optional and may be a different version from the pinned Python package; the app itself only uses `relate-db`.
 
-## The five queries
+## The seven queries
 
 Each file in [`queries/`](queries/) is a documented, runnable Cypher query. They are used by the app, the MCP server and the tests.
 
@@ -155,6 +155,10 @@ Each file in [`queries/`](queries/) is a documented, runnable Cypher query. They
 | `03_reset_recover.cypher` | What did the last reset affect, and do those memories still exist? | none |
 | `04_skill_dependency.cypher` | Which sessions used a skill, and what memories did they produce? | `skill` |
 | `05_time_travel.cypher` | Which memories were active at a given instant? | `at` |
+| `06_supersession_chain.cypher` | How many times was this decision replaced? (`SUPERSEDES*1..5`) | `id` (optional) |
+| `07_memory_lineage.cypher` | What else was decided around this memory? (`FROM\|HAS*2..4`) | `id` |
+
+Queries 6 and 7 are **variable-length path** queries: the number of hops is not known when the query is written. Older decisions can be replaced repeatedly, and "nearby" memories are two hops away inside one checkpoint but four hops away across checkpoints in the same session. Relate returns the hop count and the nodes actually traversed, so the UI and the verifier can check the depth rather than assume it.
 
 ## Demo (1 minute 43 seconds)
 
@@ -183,10 +187,10 @@ memdial/
   mcp_server.py     active-only MCP tools
   app.py            stdlib HTTP server and JSON API
 ui/                 vanilla HTML/CSS/JS, answer-path hero, selected-path map, full-graph modal
-queries/            five documented Cypher queries
+queries/            seven documented Cypher queries (two variable-length)
 fixture/            deterministic fixture + real git bundle
 scripts/            build_store, import, extract, verify, demo recorder
-tests/              26 pytest tests
+tests/              30 pytest tests
 data/               committed .rl store
 docs/               screenshot, demo video, demo script, Devpost copy
 research/           sources and the gallery difference statement
