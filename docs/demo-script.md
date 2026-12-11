@@ -1,4 +1,4 @@
-# Demo script (1 minute 58 seconds)
+# Demo script (2 minutes 12 seconds)
 
 The recorded video is [`demo.mp4`](demo.mp4). This file is the shot list and
 narration it was recorded from; `scripts/record_demo.py` automates the same flow
@@ -7,7 +7,8 @@ with Playwright, Edge TTS narration (Windows SAPI fallback) and ffmpeg.
 Record at 1440x1000 or larger. Dark theme reads better on video. Start from a
 clean store (`scripts/build_store.py`) so the counter reads **8 active · 1 off**.
 
-The timings below are approximate; the recorded cut is 118 seconds.
+The timings below are approximate; the recorded cut is 2:12 (a 1:58 demo plus a
+14-second end card).
 
 ## 0:00-0:15 — Opening: the whole graph
 
@@ -112,6 +113,21 @@ note is switched back on so the closing counter reads **8 active · 1 off**.
 
 **Say:**
 > "Relate keeps the graph in one file. The UI and the MCP server open it per request. Memory Dial: context you can switch."
+
+## 1:58-2:12 — End card: scope of this demo
+
+**Screen:** a static card in the app's dark palette: **A demo, not a product yet.**
+
+**Say:**
+> "Memory Dial is a demo. The switch is real, but it runs on a fixture. Next: live capture from Claude Code and opencode, per-host switches, and a one-line install."
+
+**Point at:** the three numbered items — **Live capture**, **Per-host switches**,
+**One-line install** — and the footer line *fixture · 9 memories · 8 active · 1
+superseded*.
+
+The card is appended after recording; it is not part of the Playwright run, so a
+fresh `record_demo.py` take ends at the previous close and needs the card added
+again.
 
 ## Fallbacks
 
