@@ -12,6 +12,10 @@ A coding agent's memory as a graph you can switch.
 
 [Memory Dial - 1:58 demo](https://github.com/iahmedak/relate-neo4j-hackathon/blob/main/docs/demo.mp4) (also committed at `docs/demo.mp4`).
 
+## Live demo
+
+<https://relate-neo4j-hackathon.vercel.app/> - the same store and UI, hosted read-only. UI toggles reset when the deployment cold-starts; the committed `data/memory-dial.rl` is the canonical state.
+
 ## Inspiration
 
 Coding agents accumulate context the way a desk accumulates paper: decisions, error notes, facts, and the reasons behind commits. Most agent memory is all-or-nothing. Either the agent carries every stale decision into the next session, or you clear the session and lose the context that was still good.
@@ -124,6 +128,7 @@ Repo: <https://github.com/iahmedak/relate-neo4j-hackathon>
 - [x] Working code: 30 tests, 22-check verifier, MCP stdio smoke test
 - [x] Demo video committed: `docs/demo.mp4` (1 minute 58 seconds)
 - [x] README states the Relate mode (single file) and why
+- [x] Live demo: <https://relate-neo4j-hackathon.vercel.app/>
 - [ ] Log in at <https://relate.devpost.com/>, create the project, paste this copy, and submit before **Dec 11, 2026, 6:00 PM PST** (Dec 12, 7:30 AM GMT+5:30).
 
 If Devpost will not accept the GitHub blob URL for the video, upload `docs/demo.mp4` to YouTube and use that URL in the video field.

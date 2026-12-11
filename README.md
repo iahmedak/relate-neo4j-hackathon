@@ -6,7 +6,7 @@ Memory Dial is a local, single-file [Relate by Neo4j](https://relatedb.ai) graph
 
 ![Memory Dial UI](docs/screenshot.png)
 
-[Full graph](docs/full-graph.png) · [Watch the 1:58 demo](docs/demo.mp4) · [Demo script](docs/demo-script.md)
+[Live demo](https://relate-neo4j-hackathon.vercel.app/) · [Full graph](docs/full-graph.png) · [Watch the 1:58 demo](docs/demo.mp4) · [Demo script](docs/demo-script.md)
 
 ## For judges (60 seconds)
 
