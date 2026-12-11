@@ -160,7 +160,7 @@ Each file in [`queries/`](queries/) is a documented, runnable Cypher query. They
 
 Queries 6 and 7 are **variable-length path** queries: the number of hops is not known when the query is written. Older decisions can be replaced repeatedly, and "nearby" memories are two hops away inside one checkpoint but four hops away across checkpoints in the same session. Relate returns the hop count and the nodes actually traversed, so the UI and the verifier can check the depth rather than assume it.
 
-## Demo (1 minute 51 seconds)
+## Demo (1 minute 58 seconds)
 
 The recorded walkthrough is [`docs/demo.mp4`](docs/demo.mp4). The short version:
 
