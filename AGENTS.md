@@ -24,6 +24,9 @@ for Python, `edge-tts`, ffmpeg, and optionally a Windows SAPI voice as fallback)
 python scripts\record_demo.py
 ```
 
+A fresh take ends at the close; the committed cut also carries a 14-second end
+card that names the demo's scope, documented at the end of `docs/demo-script.md`.
+
 ## Architecture
 
 - `data/memory-dial.rl` is the committed store; the source fixture is in `fixture/`.
