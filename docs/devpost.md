@@ -10,7 +10,7 @@ A coding agent's memory as a graph you can switch.
 
 ## Demo video
 
-[Memory Dial — 1:51 demo](https://github.com/iahmedak/relate-neo4j-hackathon/blob/main/docs/demo.mp4) (also committed at `docs/demo.mp4`).
+[Memory Dial - 1:58 demo](https://github.com/iahmedak/relate-neo4j-hackathon/blob/main/docs/demo.mp4) (also committed at `docs/demo.mp4`).
 
 ## Inspiration
 

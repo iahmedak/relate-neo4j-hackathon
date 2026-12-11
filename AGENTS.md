@@ -18,7 +18,7 @@ Use the project venv; the system Python is 3.14 and does not have the wheels.
 POSIX equivalents use `.venv/bin/python`.
 
 The recorded demo is `docs/demo.mp4`. To re-record it (optional, needs Playwright
-for Python, ffmpeg and a Windows SAPI voice):
+for Python, `edge-tts`, ffmpeg, and optionally a Windows SAPI voice as fallback):
 
 ```powershell
 python scripts\record_demo.py

@@ -4,7 +4,7 @@
 This is a production script, not part of the app runtime. It needs:
 
   * Playwright for Python with Chromium installed (the system Python has it)
-  * Windows PowerShell with a SAPI voice ("Microsoft Zira Desktop")
+  * `edge-tts` for the neural narration (falls back to Windows SAPI)
   * ffmpeg on PATH
 
 Run from the repo root:
@@ -37,6 +37,7 @@ DOCS = ROOT / "docs"
 OUT = DOCS / "demo.mp4"
 PORT = 8766
 BASE = f"http://127.0.0.1:{PORT}"
+EDGE_VOICE = os.environ.get("DEMO_VOICE", "en-US-AvaNeural")
 
 SCENES = [
     {
@@ -46,7 +47,7 @@ SCENES = [
             "a memory graph where every memory has a switch. Here is the whole graph; "
             "every note in the palace is a memory you can switch."
         ),
-        "min": 9.0,
+        "min": 8.0,
     },
     {
         "caption": "Ask a question. The answer leads with the active memories and their paths.",
@@ -55,7 +56,7 @@ SCENES = [
             "puts their paths first: memory, checkpoint, session, agent. The map below "
             "traces the selected memory."
         ),
-        "min": 11.0,
+        "min": 10.5,
     },
     {
         "caption": "Nearby memories: paths two to four hops through checkpoints and sessions.",
@@ -64,7 +65,7 @@ SCENES = [
             "through the checkpoint and session, so related decisions surface without a "
             "fixed join."
         ),
-        "min": 10.0,
+        "min": 8.5,
     },
     {
         "caption": "Switch one memory off. The node stays; the answer changes.",
@@ -72,7 +73,7 @@ SCENES = [
             "Switch the cursor decision off. The node stays in the graph, dimmed, but "
             "the answer changes. Now only the 500-row cap is used, and the path proves it."
         ),
-        "min": 11.0,
+        "min": 9.5,
     },
     {
         "caption": "Superseded memories stay. Turn one on to see the conflict.",
@@ -81,7 +82,7 @@ SCENES = [
             "Turn it on, and the answer doesn't pick silently: it flags the conflict and "
             "shows both paths. I'll switch the stale one back off."
         ),
-        "min": 14.0,
+        "min": 12.0,
     },
     {
         "caption": "Reset all memories. Nothing is deleted. Undo restores the set.",
@@ -90,7 +91,7 @@ SCENES = [
             "But nothing is deleted: the reset is an event in the graph, and Undo restores "
             "the previous set."
         ),
-        "min": 14.0,
+        "min": 12.0,
     },
     {
         "caption": "Compare: no memory, one memory, full set — side by side.",
@@ -98,7 +99,7 @@ SCENES = [
             "Compare runs the same question against no memory, one memory, and the full "
             "set, side by side. The store is not modified."
         ),
-        "min": 9.0,
+        "min": 8.5,
     },
     {
         "caption": "MCP reads the same switches. Inactive memories never reach the agent.",
@@ -115,7 +116,7 @@ SCENES = [
             "Relate keeps the graph in one file. The UI and the MCP server open it per "
             "request. Memory Dial: context you can switch."
         ),
-        "min": 7.0,
+        "min": 8.0,
     },
 ]
 
@@ -238,16 +239,60 @@ def wait_for_server(timeout: float = 20.0) -> None:
     raise RuntimeError("UI server did not start")
 
 
-def tts(text: str, out: Path, voice: str = "Microsoft Zira Desktop", rate: int = 1) -> None:
+def tts(text: str, out: Path, voice: str = EDGE_VOICE) -> None:
+    """Neural narration via Edge TTS; Windows SAPI only if that fails."""
+    mp3 = out.with_suffix(".mp3")
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "edge_tts",
+            "--voice",
+            voice,
+            "--rate=-4%",
+            "--text",
+            text,
+            "--write-media",
+            str(mp3),
+        ],
+        text=True,
+        capture_output=True,
+    )
+    if result.returncode == 0 and mp3.exists():
+        converted = subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-loglevel",
+                "error",
+                "-i",
+                str(mp3),
+                "-ar",
+                "24000",
+                "-ac",
+                "1",
+                "-c:a",
+                "pcm_s16le",
+                str(out),
+            ],
+            text=True,
+            capture_output=True,
+        )
+        mp3.unlink(missing_ok=True)
+        if converted.returncode == 0 and out.exists():
+            return
+        log(f"edge-tts conversion failed: {converted.stderr.strip()[:200]}")
+
+    log(f"edge-tts failed ({result.stderr.strip()[:160]}); using SAPI fallback")
     text_file = out.with_suffix(".txt")
     text_file.write_text(text, encoding="utf-8")
     script = out.with_suffix(".ps1")
     script.write_text(
-        "param([string]$TextPath,[string]$OutPath,[string]$Voice,[int]$Rate)\n"
+        "param([string]$TextPath,[string]$OutPath)\n"
         "Add-Type -AssemblyName System.Speech\n"
         "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer\n"
-        "$s.SelectVoice($Voice)\n"
-        "$s.Rate = $Rate\n"
+        "$s.SelectVoice('Microsoft Zira Desktop')\n"
+        "$s.Rate = 1\n"
         "$s.SetOutputToWaveFile($OutPath)\n"
         "$s.Speak((Get-Content -Raw -Encoding UTF8 $TextPath))\n"
         "$s.Dispose()\n",
@@ -263,8 +308,6 @@ def tts(text: str, out: Path, voice: str = "Microsoft Zira Desktop", rate: int =
             str(script),
             str(text_file),
             str(out),
-            voice,
-            str(rate),
         ],
         text=True,
         capture_output=True,
