@@ -6,11 +6,11 @@ Memory Dial is a local, single-file [Relate by Neo4j](https://relatedb.ai) graph
 
 ![Memory Dial UI](docs/screenshot.png)
 
-[Full graph](docs/full-graph.png) · [Watch the 2:12 demo](docs/demo.mp4) · [Demo script](docs/demo-script.md)
+[Full graph](docs/full-graph.png) · [Watch the 1:58 demo](docs/demo.mp4) · [Demo script](docs/demo-script.md)
 
 ## For judges (60 seconds)
 
-- **Watch:** [the demo](docs/demo.mp4) — full graph 0:00 · answer paths 0:12 · switch 0:27 · conflict 0:38 · reset/undo 0:53 · compare 1:08 · MCP 1:18.
+- **Watch:** [the demo](docs/demo.mp4) — full graph 0:00 · answer paths 0:13 · nearby paths 0:26 · switch 0:36 · conflict 0:46 · reset/undo 0:59 · compare 1:11 · MCP 1:20 · end card 1:44.
 - **Run:** [setup](#setup-and-run) needs Python 3.12 and no database server, API key or Node build.
 - **Test the claim:** ask the first question, switch off **Use cursor pagination**, and watch the answer, path and graph change. Then run `scripts/mcp_smoke.py`; the same store returns one fewer active memory.
 - **Verify:** `pytest -q` (30 tests) and `scripts/verify.py` (22 checks) both run against a temporary copy of the committed store.

@@ -1,4 +1,4 @@
-# Demo script (2 minutes 12 seconds)
+# Demo script (1 minute 58 seconds)
 
 The recorded video is [`demo.mp4`](demo.mp4). This file is the shot list and
 narration it was recorded from; `scripts/record_demo.py` automates the same flow
@@ -7,10 +7,11 @@ with Playwright, Edge TTS narration (Windows SAPI fallback) and ffmpeg.
 Record at 1440x1000 or larger. Dark theme reads better on video. Start from a
 clean store (`scripts/build_store.py`) so the counter reads **8 active · 1 off**.
 
-The timings below are approximate; the recorded cut is 2:12 (a 1:58 demo plus a
-14-second end card).
+The timings below are approximate; the recorded cut is 1:58. The captured body
+plays 13% faster (pitch preserved) to fit the two-minute limit, and a 14-second
+end card is appended at normal speed.
 
-## 0:00-0:15 — Opening: the whole graph
+## 0:00-0:13 — Opening: the whole graph
 
 **Screen:** the full graph modal, all seven columns visible.
 
@@ -23,7 +24,7 @@ to read the column headers and the 39 node labels. Then close it.
 **Point at:** `AGENT`, `SESSION`, `SKILL`, `CHECKPOINT`, `MEMORY`, `COMMIT`,
 `FILE`; the dimmed superseded memory; the `main` and `reviewer` scopes.
 
-## 0:15-0:30 — Ask, and read the paths first
+## 0:13-0:26 — Ask, and read the paths first
 
 **Do:** click the first suggested question, "How should the export endpoint paginate large results?"
 
@@ -35,7 +36,7 @@ to read the column headers and the 39 node labels. Then close it.
 `m-ck-2-2 -> ck-2 -> ses-export -> main`; the mini map shows only the selected
 path.
 
-## 0:30-0:41 — Nearby memories (variable-length path)
+## 0:26-0:36 — Nearby memories (variable-length path)
 
 **Do:** return to the note and hold on its **Nearby** row. Hover the `2 hops`
 chip, then let the `4 hops` chips read.
@@ -48,7 +49,7 @@ chip, then let the `4 hops` chips read.
 Clicking a chip opens the nearby note; the depth is returned by the query, not
 assumed.
 
-## 0:41-0:52 — Switch one memory off
+## 0:36-0:46 — Switch one memory off
 
 **Do:** click the switch on "Use cursor pagination for the export endpoint; offset pagination skips rows under concurrent writes." in **Notes & switches**.
 
@@ -58,7 +59,7 @@ assumed.
 **Point at:** the remaining path card `m-ck-2-2`, the dimmed `m-ck-2-1` in the
 inspector, and the answer text. The counter reads **7 active · 2 off**.
 
-## 0:52-1:07 — Superseded memory and conflict
+## 0:46-0:59 — Superseded memory and conflict
 
 **Do:** switch the cursor decision back on, then switch on the off memory "Use offset pagination for the export endpoint." Hold on the answer. It turns red and reports a conflict. Then switch the offset memory back off.
 
@@ -68,7 +69,7 @@ inspector, and the answer text. The counter reads **7 active · 2 off**.
 **Point at:** `m-ck-2-1 supersedes m-ck-1-1`; both path cards; the conflict
 notice above the answer. The counter returns to **8 active · 1 off**.
 
-## 1:07-1:20 — Reset, nothing deleted, undo
+## 0:59-1:11 — Reset, nothing deleted, undo
 
 **Do:** click **Reset all**, confirm. The banner appears: **"8 memories switched off. Nothing is deleted."** The counter reads **0 active · 9 off** and the answer has no memory path. Click **Undo**.
 
@@ -78,7 +79,7 @@ notice above the answer. The counter returns to **8 active · 1 off**.
 **Point at:** the reset banner, **0 active · 9 off**, the no-memory answer, then
 the restored **8 active · 1 off** counter.
 
-## 1:20-1:30 — Compare
+## 1:11-1:20 — Compare
 
 **Do:** click **Compare**. The modal shows Fresh / One memory / Full set. The one-memory column defaults to the best match for the question.
 
@@ -90,7 +91,7 @@ question), the three answers, and their paths. The full-set column includes the
 superseded memory by design, so it reports the conflict that the switches
 prevent.
 
-## 1:30-1:47 — MCP closes the loop
+## 1:20-1:35 — MCP closes the loop
 
 **Do:** switch off the import error note in the UI ("The nightly import failed because timestamps were parsed as local time"), then switch to a terminal and run:
 
@@ -106,7 +107,7 @@ The server returns **6 active memories for `main`** and the answer uses only the
 **Point at:** `active for main: 6`, the six listed paths, and `used: 1` with only
 the retry memory.
 
-## 1:47-1:58 — Close
+## 1:35-1:44 — Close
 
 **Screen:** the UI again, back at the palace note, full graph closed. The import
 note is switched back on so the closing counter reads **8 active · 1 off**.
@@ -114,7 +115,7 @@ note is switched back on so the closing counter reads **8 active · 1 off**.
 **Say:**
 > "Relate keeps the graph in one file. The UI and the MCP server open it per request. Memory Dial: context you can switch."
 
-## 1:58-2:12 — End card: scope of this demo
+## 1:44-1:58 — End card: scope of this demo
 
 **Screen:** a static card in the app's dark palette: **A demo, not a product yet.**
 
