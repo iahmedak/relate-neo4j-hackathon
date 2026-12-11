@@ -16,6 +16,12 @@ A coding agent's memory as a graph you can switch.
 
 <https://relate-neo4j-hackathon.vercel.app/> - the same store and UI, hosted read-only. UI toggles reset when the deployment cold-starts; the committed `data/memory-dial.rl` is the canonical state.
 
+## Project media
+
+- `docs/thumbnail.png` (1280x720) - YouTube custom thumbnail.
+- `docs/thumbnail-3x2.png` (1500x1000) - Devpost project thumbnail; the 16:9 version is center-cropped there.
+- `docs/screenshot.png`, `docs/full-graph.png` - gallery images.
+
 ## Inspiration
 
 Coding agents accumulate context the way a desk accumulates paper: decisions, error notes, facts, and the reasons behind commits. Most agent memory is all-or-nothing. Either the agent carries every stale decision into the next session, or you clear the session and lose the context that was still good.
